@@ -6,7 +6,7 @@
 <title>ThreatCat</title>
 <style>
   /* dark only, to match the logo */
-  :root { color-scheme:dark; --bg:#030a09; --card:#0b1513; --text:#e6e8e7; --dim:#8b9894; --line:#1c2b27;
+  :root { color-scheme:dark; --bg:#030a09; --card:#0b1513; --cell:#10261a; --cell-line:#27472f; --text:#e6e8e7; --dim:#8b9894; --line:#1c2b27;
           --accent:#54c424; --bad:#ff6b6b; --warn:#f0a93a; --good:#54c424; --mono:ui-monospace,Consolas,monospace; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,Segoe UI,sans-serif; }
@@ -23,11 +23,15 @@
            border:0; border-radius:8px; cursor:pointer; }
   button:disabled { opacity:.6; cursor:wait; }
   section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
-  .verdict { border-left:5px solid var(--dim); }
-  .verdict.bad { border-left-color:var(--bad); }
-  .verdict.warn { border-left-color:var(--warn); }
-  .verdict.good { border-left-color:var(--good); }
-  .verdict strong { display:block; font-size:19px; }
+  .red { --light:var(--bad); }  .yellow { --light:#f2c230; }  .green { --light:var(--good); }  .grey { --light:#6b7773; }
+  .tldr { border:2px solid var(--light); }
+  .head { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
+  .head strong { font-size:19px; }
+  .badge { padding:4px 12px; border-radius:6px; background:var(--light); color:#04120a; font-weight:800; }
+  .tally { display:flex; flex-wrap:wrap; gap:16px; margin:12px 0 8px; }
+  .dot { display:inline-block; width:11px; height:11px; margin-right:7px; border-radius:50%; background:var(--light); }
+  .rows { list-style:none; padding:0; }
+  .rows li { margin:0 0 3px; }
   .mono { font-family:var(--mono); overflow-wrap:anywhere; }
   dl { display:grid; grid-template-columns:130px 1fr; gap:4px 12px; margin:0; }
   dt { color:var(--dim); }
@@ -40,9 +44,9 @@
   .error { color:var(--bad); }
   .egg { position:fixed; inset:0; z-index:10; cursor:pointer; }
   .grid { display:grid; grid-auto-flow:row dense; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:1px;
-          border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:10px; }
-  .cell { background:var(--card); padding:6px 10px; font-size:13px; line-height:1.4; overflow-wrap:anywhere;
-          box-shadow:0 0 0 1px var(--line); }
+          border:1px solid var(--cell-line); border-radius:8px; overflow:hidden; margin-bottom:10px; }
+  .cell { background:var(--cell); padding:6px 10px; font-size:13px; line-height:1.4; overflow-wrap:anywhere;
+          box-shadow:0 0 0 1px var(--cell-line); }
   .cell.wide { grid-column:1 / -1; }
   .cell small { display:block; color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
   ul.compact { list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
@@ -101,8 +105,18 @@ function sourceCard(c) {
 
 function render(d) {
   const v = d.verdict;
-  const out = [el("section", { className: "verdict " + v.level },
-    el("strong", null, v.title), note(v.detail), el("p", { className: "mono" }, d.value.replaceAll(".", "[.]")))];
+  const t = d.tldr, dot = light => el("span", { className: "dot " + light });
+  const headline = v.level === "none" && t.light === "yellow" ? "Not enough to tell" : v.title;
+  const count = light => t.rows.filter(r => r.light === light).length;
+  const out = [el("section", { className: "tldr " + t.light },
+    el("h2", null, "TL;DR"),
+    el("div", { className: "head" }, el("span", { className: "badge " + t.light }, t.light.toUpperCase()),
+      el("strong", null, headline)),
+    note(v.detail), el("p", { className: "mono" }, d.value.replaceAll(".", "[.]")),
+    el("p", { className: "tally" }, ["red", "yellow", "green", "grey"].map(l =>
+      el("span", null, dot(l), count(l) + " " + (l === "grey" ? "no answer" : l)))),
+    el("ul", { className: "rows" }, t.rows.map(r =>
+      el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),
     d.actions.groups.map(g => [el("h3", null, g.when), el("ul", null, g.steps.map(s => el("li", null, s)))])));

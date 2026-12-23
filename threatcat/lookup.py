@@ -132,6 +132,33 @@ def verdict(cards: list[dict[str, Any]], failed_threat: list[str]) -> dict[str, 
             "detail": "Nothing in the sources checked. This does not mean it is safe."}
 
 
+def tldr(summary: dict[str, str], cards: list[dict[str, Any]], threat: list[bool]) -> dict[str, Any]:
+    """One traffic light overall and one per source that judges threats."""
+    rows = []
+    for card, is_threat in zip(cards, threat):
+        flag = card.get("flag") if card["ok"] else None
+        if flag:
+            light, why = {"bad": "red", "warn": "yellow", "good": "green"}[flag["level"]], flag["title"]
+        elif not is_threat:
+            continue
+        elif not card["ok"]:
+            light, why = "grey", "Could not check"
+        elif card.get("clean"):
+            light, why = "green", "Nothing found"
+        else:
+            light, why = "grey", "No verdict"
+        rows.append({"light": light, "source": card["title"], "why": why})
+    rows.sort(key=lambda r: ["red", "yellow", "green", "grey"].index(r["light"]))
+    level = summary["level"]
+    if level == "bad":
+        light = "red"
+    elif level == "good" or (level == "none" and any(r["light"] == "green" for r in rows)):
+        light = "green"
+    else:  # a warning, a source that failed, or nobody had an opinion
+        light = "yellow"
+    return {"light": light, "rows": rows}
+
+
 def lookup(text: str) -> dict[str, Any]:
     digest = parse_hash(text)
     email = "" if digest else parse_email(text)
@@ -173,4 +200,5 @@ def lookup(text: str) -> dict[str, Any]:
     summary = verdict(cards, failed)
     return {"kind": "url" if url else kind, "value": url or value, "host": value, "ips": ips,
             "cards": cards, "off": off, "verdict": summary,
+            "tldr": tldr(summary, cards, [a[0].threat for a in active]),
             "actions": recommend("url" if url else kind, summary)}

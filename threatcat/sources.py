@@ -46,7 +46,7 @@ def api_key(name: str) -> str:
     return ""
 
 
-def result(*, flag=None, facts=(), chips=(), items=(), note="") -> dict[str, Any]:
+def result(*, flag=None, facts=(), chips=(), items=(), note="", clean_bill=False) -> dict[str, Any]:
     """flag = (level, title, detail) with level 'bad', 'good' or 'warn'."""
     return {
         "flag": dict(zip(("level", "title", "detail"), flag)) if flag else None,
@@ -54,6 +54,7 @@ def result(*, flag=None, facts=(), chips=(), items=(), note="") -> dict[str, Any
         "chips": [{"label": label, "items": [str(i) for i in values]} for label, values in chips if values],
         "items": list(items),
         "note": note,
+        "clean": clean_bill and not flag,
     }
 
 
@@ -87,6 +88,7 @@ def otx(kind, value, ips, key):
                 "Read the reports to judge relevance. Being listed does not prove it is malicious.")
     return result(
         flag=flag,
+        clean_bill=not count,
         facts=[("Reports", str(count)), ("Known good", ", ".join(known_good)),
                ("Country", d.get("country")), ("Network", d.get("asn"))],
         items=[item(p.get("name") or "Untitled",
@@ -263,6 +265,7 @@ def virustotal(kind, value, ips, key):
     categories = sorted({clean(c, 40) for c in (a.get("categories") or {}).values()})
     return result(
         flag=flag,
+        clean_bill=bool(total) and not bad + odd,
         facts=[
             ("Summary", summary),
             ("Threat label", clean(threat.get("suggested_threat_label"), 100)),
@@ -307,7 +310,7 @@ def abuseipdb(kind, value, ips, key):
         flag = ("bad", f"AbuseIPDB confidence {score}%", "Users have reported abuse from this address.")
     elif score:
         flag = ("warn", f"Some abuse reports ({score}%)", "AbuseIPDB users have reported this address.")
-    return result(flag=flag, facts=[("Address", ips[0]), ("Confidence", f"{score}%"),
+    return result(flag=flag, clean_bill=not score, facts=[("Address", ips[0]), ("Confidence", f"{score}%"),
                                     ("Reports (90 days)", str(d.get("totalReports", 0))),
                                     ("Provider", clean(d.get("isp"), 100)), ("Usage", clean(d.get("usageType"), 100))])
 
@@ -404,6 +407,7 @@ def pulsedive(kind, value, ips, key):
         names = lambda rows, field: [clean(x.get(field), 80) for x in (rows or [])[:12]]
         out = result(
             flag=flag,
+            clean_bill=risk in ("none", "very low", "low"),
             facts=[("Risk", risk), ("Retired", "yes: not seen recently" if d.get("retired") else ""),
                    ("First added", day(d.get("stamp_added"))), ("Last seen", day(d.get("stamp_seen"))),
                    ("Requests left", left)],
