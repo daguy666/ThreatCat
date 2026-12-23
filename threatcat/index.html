@@ -59,6 +59,22 @@
   .logo { background:#fff; border-radius:4px; padding:2px; }
   .soc { position:fixed; left:0; right:0; bottom:0; height:clamp(180px,34vh,340px); opacity:.16; z-index:-1;
          pointer-events:none; background:url(/soc.svg) repeat-x center bottom / auto 100%; }
+  .chase { position:relative; height:110px; overflow:hidden; border-bottom:1px solid var(--cell-line); }
+  .chase svg { position:absolute; bottom:0; width:240px; height:100px; fill:none; stroke:var(--accent); stroke-width:3;
+               stroke-linecap:round; stroke-linejoin:round; animation:run 4s linear infinite; }
+  .chase .body { animation:bob .36s ease-in-out infinite alternate; }
+  .chase .leg { transform-box:view-box; animation:step .36s ease-in-out infinite alternate; }
+  .chase .back { transform-origin:48px 66px; }
+  .chase .front { transform-origin:92px 66px; }
+  .chase .other { animation-direction:alternate-reverse; }
+  .chase .tail { transform-box:view-box; transform-origin:36px 56px; animation:wag .7s ease-in-out infinite alternate; }
+  .chase .yarn { transform-box:fill-box; transform-origin:center; animation:roll .9s linear infinite; }
+  @keyframes run { from { left:-240px; } to { left:100%; } }
+  @keyframes bob { to { transform:translateY(-5px); } }
+  @keyframes step { from { transform:rotate(32deg); } to { transform:rotate(-32deg); } }
+  @keyframes wag { from { transform:rotate(-12deg); } to { transform:rotate(14deg); } }
+  @keyframes roll { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { .chase * { animation:none !important; } .chase svg { left:calc(50% - 120px); } }
 </style>
 </head>
 <body>
@@ -72,6 +88,28 @@
   </form>
   <div id="out" aria-live="polite"></div>
 </main>
+<template id="loading">
+  <div class="chase" aria-hidden="true">
+    <svg viewBox="0 0 240 100">
+      <path class="leg back other" d="M48 66L46 92h7"/>
+      <path class="leg front other" d="M92 66L90 92h7"/>
+      <g class="body">
+        <path class="tail" d="M36 56C14 52 8 34 18 18"/>
+        <ellipse cx="68" cy="60" rx="36" ry="18"/>
+        <path fill="#030a09" d="M94 40L96 17l11 11h10l11-11 2 23c4 16-8 24-18 24S90 56 94 40z"/>
+        <path d="M103 41l5 2M121 41l-5 2M110 50l2 2 2-2M126 49l12-3M126 54l12 2"/>
+      </g>
+      <path class="leg back" d="M48 66L46 92h7"/>
+      <path class="leg front" d="M92 66L90 92h7"/>
+      <path stroke-width="1.5" d="M138 96q10-8 20 0t24-8"/>
+      <g class="yarn">
+        <circle cx="200" cy="80" r="17"/>
+        <path stroke-width="1.5" d="M186 72q16 2 24 20M191 66q18 8 22 24M184 82q10 0 16 14M206 64q-12 12-20 26M216 74q-10 14-24 21"/>
+      </g>
+    </svg>
+  </div>
+  <p class="dim">Checking sources…</p>
+</template>
 <script>
 // Everything from the feeds is untrusted, so it is only ever inserted as text.
 function el(tag, attrs, ...kids) {
@@ -134,7 +172,7 @@ const form = document.getElementById("form"), out = document.getElementById("out
 form.addEventListener("submit", async event => {
   event.preventDefault();
   go.disabled = true;
-  out.replaceChildren(note("Checking sources…"));
+  out.replaceChildren(document.getElementById("loading").content.cloneNode(true));
   try {
     const res = await fetch("/api/lookup?q=" + encodeURIComponent(document.getElementById("q").value),
       { headers: { "X-Threatcat": "1" } });
