@@ -1,7 +1,7 @@
 """threatcat sources.
 
 To add one: write a function (kind, value, ips, key) -> result(...) and register it in SOURCES.
-kind is 'ip', 'domain', 'url', 'email', 'phone' or 'hash'. The page renders any result, so nothing else needs changing.
+kind is 'ip', 'domain', 'url', 'email', 'phone', 'hash' or 'actor'. The page renders any result, so nothing else needs changing.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "server"))
 import ti_otx  # noqa: E402  (also loads OTX_API_KEY from .env)
 from ti_common import TIError, clean, http_get_json  # noqa: E402
 
+import actors  # noqa: E402
 import vt_quota  # noqa: E402
 
 
@@ -96,6 +97,43 @@ def otx(kind, value, ips, key):
                                            *(p.get("malware_families") or [])] if x),
                     p.get("url") or "")
                for p in d.get("recent_pulses") or []],
+    )
+
+
+def mitre_attack(kind, value, ips, key):
+    g = actors.find(value)
+    if not g:
+        return result(note="MITRE ATT&CK has no group by this name. Check the spelling or try another alias. "
+                           "That does not mean the actor is not real.")
+    by_tactic: dict[str, list[str]] = {}
+    for tid, name, tactics in g["techniques"]:
+        for tactic in tactics or ["other"]:
+            by_tactic.setdefault(tactic, []).append(f"{tid} {name}")
+    order = ["reconnaissance", "resource-development", "initial-access", "execution", "persistence",
+             "privilege-escalation", "stealth", "defense-evasion", "defense-impairment", "credential-access",
+             "discovery", "lateral-movement", "collection", "command-and-control", "exfiltration", "impact"]
+    tactics = sorted(by_tactic, key=lambda t: order.index(t) if t in order else len(order))
+    out = result(
+        facts=[("Name", g["name"]), ("ATT&CK ID", g["id"]), ("Profile updated", g["modified"]),
+               ("Techniques", str(len(g["techniques"]))), ("Malware and tools", str(len(g["software"]))),
+               ("About", g["description"])],
+        chips=[("Also known as", g["aliases"]), ("Malware and tools used", g["software"]),
+               *((t.replace("-", " ").capitalize(), by_tactic[t]) for t in tactics)],
+    )
+    out["report"] = f"https://attack.mitre.org/groups/{g['id']}/"
+    return out
+
+
+def otx_actor(kind, value, ips, key):
+    d = ti_otx.search_pulses(value, limit=25)
+    pulses = [p for p in d["pulses"] if p["mentions_query"]]
+    return result(
+        facts=[("Search matches", str(d.get("total_matches") or 0)), ("Listed below", str(len(pulses[:10])))],
+        items=[item(p["name"] or "Untitled",
+                    " · ".join(x for x in [day(p["modified"]), p["author"], *p["malware_families"][:3]] if x),
+                    p["url"] or "")
+               for p in pulses[:10]],
+        note="" if pulses else "No recent OTX report names this actor in its own text.",
     )
 
 
@@ -434,6 +472,8 @@ class Source:
 
 
 SOURCES = [
+    Source("MITRE ATT&CK", mitre_attack, kinds=("actor",)),
+    Source("AlienVault OTX reports", otx_actor, "OTX_API_KEY", kinds=("actor",)),
     Source("Malwarebytes", malwarebytes_phone, threat=True, kinds=("phone",)),
     Source("Malwarebytes", malwarebytes_email, threat=True, kinds=("email",)),
     Source("Malwarebytes link check", malwarebytes_link, threat=True, kinds=("url", "domain")),
@@ -459,7 +499,12 @@ def footer(run: Callable[..., Any], kind: str, value: str, ips: list[str]) -> di
     q = quote(value, safe=":" if kind in ("ip", "domain") else "")
     ip = ips[0] if ips else ""
     site, url, label = "", "", "Open full report"
-    if run is otx:
+    if run is mitre_attack:
+        site, url = "attack.mitre.org", ""  # the report link comes from the lookup itself
+    elif run is otx_actor:
+        site = "otx.alienvault.com"
+        url, label = f"https://{site}/browse/global/pulses?q={quote(value, safe='')}", "Open all OTX reports"
+    elif run is otx:
         site = "otx.alienvault.com"
         url = f"https://{site}/indicator/{ {'ip': 'ip', 'domain': 'domain', 'hash': 'file'}[kind] }/{q}"
     elif run is virustotal:
@@ -493,6 +538,8 @@ def footer(run: Callable[..., Any], kind: str, value: str, ips: list[str]) -> di
     logo = f"https://{site}/favicon.ico"
     if site == "www.shodan.io":
         logo = "https://static.shodan.io/shodan/img/favicon.png"
+    elif site == "attack.mitre.org":
+        logo = f"https://{site}/theme/favicon.ico"
     elif site == "rdap.org":
         logo = ""  # a protocol, with no logo of its own
     return {"logo": logo, "url": url, "label": label}

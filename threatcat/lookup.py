@@ -8,8 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlsplit
 
-from recommend import recommend
+from recommend import actor_advice, recommend
 from sources import SOURCES, Source, TIError, api_key, footer
+import actors  # after sources, which puts ../server on the path
 
 _DOMAIN_RE = re.compile(r"(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{2,59})")
 
@@ -99,6 +100,31 @@ def parse_target(text: str) -> tuple[str, str]:
     return "ip", str(ip)
 
 
+def parse_actor(text: str) -> str:
+    """A name with no dots, such as 'APT29' or 'Scattered Spider', else ''."""
+    s = " ".join(text.split())
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _'-]{1,59}", s) and re.search(r"[A-Za-z]", s):
+        return s
+    return ""
+
+
+def actor_summary(name: str, cards: list[dict[str, Any]]) -> dict[str, Any]:
+    """An actor is not an indicator, so it gets a summary instead of a traffic light."""
+    group = None
+    try:
+        group = actors.find(name)
+    except TIError:
+        pass
+    if group:
+        aka = ", ".join(group["aliases"][:6])
+        return {"light": "grey", "badge": "ACTOR", "headline": f"{group['name']}: tracked threat actor",
+                "detail": f"Also known as {aka}." if aka else "No other names listed.", "rows": []}
+    found = any(c["ok"] and c["items"] for c in cards)
+    return {"light": "grey", "badge": "ACTOR", "headline": "Not a group MITRE ATT&CK lists",
+            "detail": "OTX has reports that mention it, below." if found else "No source here knows this name.",
+            "rows": []}
+
+
 def resolve(domain: str) -> list[str]:
     try:
         infos = socket.getaddrinfo(domain, None, proto=socket.IPPROTO_TCP)
@@ -163,10 +189,18 @@ def lookup(text: str) -> dict[str, Any]:
     digest = parse_hash(text)
     email = "" if digest else parse_email(text)
     url = "" if digest or email else parse_url(text)
+    actor = "" if digest or email or url else parse_actor(text)
+    if actor:
+        try:  # search everywhere by ATT&CK's name, so an alias finds the same reports
+            actor = (actors.find(actor) or {"name": actor})["name"]
+        except TIError:
+            pass  # the ATT&CK card reports the problem
     if digest:
         kind, value = "hash", digest
     elif email:
         kind, value = "email", email
+    elif actor:
+        kind, value = "actor", actor
     else:
         kind, value = parse_target(text)  # for a URL this is its host
     ips = resolve(value) if kind == "domain" else [value] if kind == "ip" else []
@@ -198,7 +232,11 @@ def lookup(text: str) -> dict[str, Any]:
                 card["flag"] = None
     failed = [a[0].title for a, c in zip(active, cards) if a[0].threat and not c["ok"]]
     summary = verdict(cards, failed)
+    if kind == "actor":
+        light, actions = actor_summary(value, cards), actor_advice()
+    else:
+        light = tldr(summary, cards, [a[0].threat for a in active])
+        actions = recommend("url" if url else kind, summary)
     return {"kind": "url" if url else kind, "value": url or value, "host": value, "ips": ips,
             "cards": cards, "off": off, "verdict": summary,
-            "tldr": tldr(summary, cards, [a[0].threat for a in active]),
-            "actions": recommend("url" if url else kind, summary)}
+            "tldr": light, "actions": actions}

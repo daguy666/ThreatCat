@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ThreatCat</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.png">
 <style>
   /* dark only, to match the logo */
   :root { color-scheme:dark; --bg:#030a09; --card:#0b1513; --cell:#10261a; --cell-line:#27472f; --text:#e6e8e7; --dim:#8b9894; --line:#1c2b27;
@@ -63,9 +65,9 @@
 <div class="soc" aria-hidden="true"></div>
 <main>
   <h1><img src="/logo.webp" alt="ThreatCat: threat intel, OSINT, investigation" width="1774" height="887"></h1>
-  <p class="dim">Look up an IP address, domain, link, email address, phone number or file hash. What you search is sent to the sources shown in the results.</p>
+  <p class="dim">Look up an IP address, domain, link, email address, phone number, file hash or threat actor. What you search is sent to the sources shown in the results.</p>
   <form id="form">
-    <input id="q" placeholder="IP, domain, link, email, phone or file hash" autocomplete="off" spellcheck="false" autofocus required>
+    <input id="q" placeholder="IP, domain, link, email, phone, hash or threat actor" autocomplete="off" spellcheck="false" autofocus required>
     <button id="go">Look up</button>
   </form>
   <div id="out" aria-live="polite"></div>
@@ -106,15 +108,15 @@ function sourceCard(c) {
 function render(d) {
   const v = d.verdict;
   const t = d.tldr, dot = light => el("span", { className: "dot " + light });
-  const headline = v.level === "none" && t.light === "yellow" ? "Not enough to tell" : v.title;
+  const headline = t.headline || (v.level === "none" && t.light === "yellow" ? "Not enough to tell" : v.title);
   const count = light => t.rows.filter(r => r.light === light).length;
   const out = [el("section", { className: "tldr " + t.light },
     el("h2", null, "TL;DR"),
-    el("div", { className: "head" }, el("span", { className: "badge " + t.light }, t.light.toUpperCase()),
+    el("div", { className: "head" }, el("span", { className: "badge " + t.light }, t.badge || t.light.toUpperCase()),
       el("strong", null, headline)),
-    note(v.detail), el("p", { className: "mono" }, d.value.replaceAll(".", "[.]")),
-    el("p", { className: "tally" }, ["red", "yellow", "green", "grey"].map(l =>
-      el("span", null, dot(l), count(l) + " " + (l === "grey" ? "no answer" : l)))),
+    note(t.detail || v.detail), el("p", { className: "mono" }, d.value.replaceAll(".", "[.]")),
+    t.rows.length ? el("p", { className: "tally" }, ["red", "yellow", "green", "grey"].map(l =>
+      el("span", null, dot(l), count(l) + " " + (l === "grey" ? "no answer" : l)))) : null,
     el("ul", { className: "rows" }, t.rows.map(r =>
       el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
   if (d.actions) out.push(card("What to do",

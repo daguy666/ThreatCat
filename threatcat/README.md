@@ -72,3 +72,12 @@ then add it to `SOURCES`. The page needs no changes.
 ## Privacy
 
 Whatever you search is sent to the sources above. Do not look up anything you are not allowed to share.
+
+## Threat actors
+
+Type a name or alias, such as `APT29`, `Cozy Bear` or `Scattered Spider`. ThreatCat shows the MITRE ATT&CK
+profile (aliases, malware, techniques by tactic) and recent OTX reports that mention the actor.
+
+The first actor search downloads ATT&CK Enterprise (about 55 MB, from
+github.com/mitre-attack/attack-stix-data) and keeps a small index in `.cache/attack-actors.json`.
+Delete that file to fetch a newer release.

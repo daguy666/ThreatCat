@@ -45,6 +45,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "image/webp", LOGO.read_bytes())
         if url.path == "/soc.svg":
             return self._send(200, "image/svg+xml", SOC.read_bytes())
+        if url.path == "/favicon.svg":
+            return self._send(200, "image/svg+xml", PAGE.with_name("favicon.svg").read_bytes())
+        if url.path in ("/favicon.ico", "/icon.png"):
+            name, ctype = ("threatcat.ico", "image/x-icon") if url.path.endswith("ico") else ("icon.png", "image/png")
+            return self._send(200, ctype, PAGE.with_name(name).read_bytes())
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.

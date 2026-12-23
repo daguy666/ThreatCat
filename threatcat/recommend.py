@@ -85,6 +85,17 @@ PLAYBOOKS = {
 }
 
 
+def actor_advice() -> dict:
+    """Most actors go after organisations, so this is the basic hygiene that blunts their usual ways in."""
+    return {"lead": "Most tracked actors target organisations. These cover their common ways in.",
+            "groups": [{"when": "At home", "steps": [
+                "Turn on MFA for email, banking and password manager accounts; prefer passkeys or an app over SMS.",
+                "Keep Windows, your browser, your phone and your router updated.",
+                "Be wary of unexpected attachments, login links, job offers and support calls.",
+                "Keep a backup that is not left connected to the PC.",
+            ]}]}
+
+
 def recommend(kind: str, verdict: dict[str, str]) -> dict | None:
     """Steps for a 'bad' or 'warn' verdict, otherwise None."""
     level = verdict.get("level")
