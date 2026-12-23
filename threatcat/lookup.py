@@ -161,6 +161,8 @@ def lookup(text: str) -> dict[str, Any]:
         cards = list(pool.map(lambda a: _run(a[0], a[1], a[2], ips, a[3]), active))
     for (source, target_kind, target_value, _), card in zip(active, cards):
         card["footer"] = footer(source.run, target_kind, target_value, ips)
+        if card.get("report"):
+            card["footer"].update(url=card["report"], label="Open full report")
 
     if url:
         # a well-known host says nothing about one particular page on it

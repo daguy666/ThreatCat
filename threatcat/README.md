@@ -22,6 +22,7 @@ Read from environment variables or `threat-intel\.env`, one `NAME=value` per lin
 | Shodan host | `SHODAN_API_KEY` | required for this source |
 | VirusTotal | `VIRUSTOTAL_API_KEY` | required for this source |
 | AbuseIPDB | `ABUSEIPDB_API_KEY` | required for this source |
+| Pulsedive | `PULSEDIVE_API_KEY` | required for this source |
 | urlscan.io | `URLSCAN_API_KEY` | optional |
 | Shodan InternetDB, crt.sh, RDAP | none | |
 | Malwarebytes (links, domains, email, phone) | none | |
@@ -52,6 +53,12 @@ It cannot enforce the usage rules, and it does not see requests other tools make
 ## Recommendations
 
 Flagged results show response steps. Edit the wording in `recommend.py`, then restart the server.
+
+## Pulsedive
+
+Only the plain lookup is used, never a scan. Free-plan limits are on your Pulsedive account page;
+the card shows what is left. Their [terms](https://pulsedive.com/terms) restrict automated access and
+reuse of content, so keep this to your own lookups.
 
 ## Add a source
 

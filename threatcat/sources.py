@@ -367,6 +367,55 @@ def malwarebytes_email(kind, value, ips, key):
         ("Details", clean(d.get("description"), 400))])
 
 
+_pd_cache: dict[str, tuple[float, Any]] = {}  # in memory only
+
+
+def pulsedive(kind, value, ips, key):
+    """Plain lookup only. analyze.php is never used, so nothing is scanned or probed."""
+    hit = _pd_cache.get(value)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    # Not cached on disk: the key travels in the query string. No retries.
+    try:
+        r = httpx.get("https://pulsedive.com/api/indicator.php",
+                      params={"indicator": value, "key": key}, timeout=20)
+    except httpx.HTTPError as exc:
+        raise TIError(f"could not reach Pulsedive ({type(exc).__name__})") from None
+    if r.status_code == 429:
+        raise TIError("Pulsedive rate limit reached; wait before trying again")
+    if r.status_code in (401, 403):
+        raise TIError(f"Pulsedive returned {r.status_code}: check the API key")
+    if r.status_code not in (200, 404):
+        raise TIError(f"Pulsedive returned HTTP {r.status_code}")
+    d = r.json()
+    left = ", ".join(f"{r.headers[h]} this {span}" for span in ("day", "month")
+                     if (h := f"X-Requests-Remaining-{span.title()}") in r.headers)
+    if r.status_code == 404 or d.get("error"):
+        if "not found" not in str(d.get("error", "")).lower():
+            raise TIError(f"Pulsedive: {clean(d.get('error'), 150)}")
+        out = result(note="Pulsedive has no record of this.", facts=[("Requests left", left)])
+    else:
+        risk = clean(d.get("risk"), 20).lower()
+        flag = None
+        if risk in ("high", "critical"):
+            flag = ("bad", f"Pulsedive rates this {risk} risk", "See the risk factors and feeds on its card.")
+        elif risk == "medium":
+            flag = ("warn", "Pulsedive rates this medium risk", "See the risk factors and feeds on its card.")
+        names = lambda rows, field: [clean(x.get(field), 80) for x in (rows or [])[:12]]
+        out = result(
+            flag=flag,
+            facts=[("Risk", risk), ("Retired", "yes: not seen recently" if d.get("retired") else ""),
+                   ("First added", day(d.get("stamp_added"))), ("Last seen", day(d.get("stamp_seen"))),
+                   ("Requests left", left)],
+            chips=[("Threats", names(d.get("threats"), "name")), ("Feeds", names(d.get("feeds"), "name")),
+                   ("Risk factors", names(d.get("riskfactors"), "description"))],
+        )
+        if d.get("iid"):
+            out["report"] = f"https://pulsedive.com/indicator/?iid={int(d['iid'])}"
+    _pd_cache[value] = (time.time(), out)
+    return out
+
+
 @dataclass(frozen=True)
 class Source:
     title: str
@@ -385,6 +434,7 @@ SOURCES = [
     Source("VirusTotal", virustotal, "VIRUSTOTAL_API_KEY", key_required=True, threat=True,
            kinds=("ip", "domain", "hash")),
     Source("AbuseIPDB", abuseipdb, "ABUSEIPDB_API_KEY", key_required=True, threat=True),
+    Source("Pulsedive", pulsedive, "PULSEDIVE_API_KEY", key_required=True, threat=True),
     Source("Shodan InternetDB", internetdb),
     Source("Shodan host", shodan, "SHODAN_API_KEY", key_required=True),
     Source("urlscan.io", urlscan, "URLSCAN_API_KEY"),
@@ -411,6 +461,8 @@ def footer(run: Callable[..., Any], kind: str, value: str, ips: list[str]) -> di
     elif run is abuseipdb:
         site = "www.abuseipdb.com"
         url = f"https://{site}/check/{ip}" if ip else ""
+    elif run is pulsedive:
+        site = "pulsedive.com"  # the report link comes from the lookup itself
     elif run is internetdb:
         site = "www.shodan.io"
         url, label = (f"https://internetdb.shodan.io/{ip}" if ip else ""), "Open raw data"
