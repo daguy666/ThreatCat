@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThreatCat</title>
+<style>
+  /* dark only, to match the logo */
+  :root { color-scheme:dark; --bg:#030a09; --card:#0b1513; --text:#e6e8e7; --dim:#8b9894; --line:#1c2b27;
+          --accent:#54c424; --bad:#ff6b6b; --warn:#f0a93a; --good:#54c424; --mono:ui-monospace,Consolas,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,Segoe UI,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { margin:0 0 8px; }
+  h1 img { display:block; width:100%; height:auto; aspect-ratio:7/2; object-fit:cover; border-radius:10px; }
+  h2 { margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+  p { margin:0; }
+  .dim { color:var(--dim); }
+  form { display:flex; gap:8px; margin:20px 0; }
+  input { flex:1; min-width:0; padding:11px 14px; font:15px var(--mono); color:var(--text);
+          background:var(--card); border:1px solid var(--line); border-radius:8px; }
+  button { padding:11px 22px; font:600 15px system-ui; color:#04120a; background:var(--accent);
+           border:0; border-radius:8px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  .verdict { border-left:5px solid var(--dim); }
+  .verdict.bad { border-left-color:var(--bad); }
+  .verdict.warn { border-left-color:var(--warn); }
+  .verdict.good { border-left-color:var(--good); }
+  .verdict strong { display:block; font-size:19px; }
+  .mono { font-family:var(--mono); overflow-wrap:anywhere; }
+  dl { display:grid; grid-template-columns:130px 1fr; gap:4px 12px; margin:0; }
+  dt { color:var(--dim); }
+  dd { margin:0; overflow-wrap:anywhere; }
+  .chip { display:inline-block; margin:0 6px 6px 0; padding:2px 9px; border:1px solid var(--line);
+          border-radius:99px; font:13px var(--mono); }
+  ul { margin:0; padding-left:18px; }
+  li { margin-bottom:6px; }
+  a { color:var(--accent); }
+  .error { color:var(--bad); }
+  .egg { position:fixed; inset:0; z-index:10; cursor:pointer; }
+  .grid { display:grid; grid-auto-flow:row dense; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:1px;
+          border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:10px; }
+  .cell { background:var(--card); padding:6px 10px; font-size:13px; line-height:1.4; overflow-wrap:anywhere;
+          box-shadow:0 0 0 1px var(--line); }
+  .cell.wide { grid-column:1 / -1; }
+  .cell small { display:block; color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  ul.compact { list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+               gap:2px 14px; font:12px var(--mono); }
+  ul.compact li { margin:0; overflow-wrap:anywhere; }
+  h3 { margin:14px 0 6px; font-size:15px; }
+  .foot { display:flex; align-items:center; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+  .logo { background:#fff; border-radius:4px; padding:2px; }
+  .soc { position:fixed; left:0; right:0; bottom:0; height:clamp(180px,34vh,340px); opacity:.16; z-index:-1;
+         pointer-events:none; background:url(/soc.svg) repeat-x center bottom / auto 100%; }
+</style>
+</head>
+<body>
+<div class="soc" aria-hidden="true"></div>
+<main>
+  <h1><img src="/logo.webp" alt="ThreatCat: threat intel, OSINT, investigation" width="1774" height="887"></h1>
+  <p class="dim">Look up an IP address, domain, link, email address, phone number or file hash. What you search is sent to the sources shown in the results.</p>
+  <form id="form">
+    <input id="q" placeholder="IP, domain, link, email, phone or file hash" autocomplete="off" spellcheck="false" autofocus required>
+    <button id="go">Look up</button>
+  </form>
+  <div id="out" aria-live="polite"></div>
+</main>
+<script>
+// Everything from the feeds is untrusted, so it is only ever inserted as text.
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  Object.assign(node, attrs || {});
+  node.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== ""));
+  return node;
+}
+const note = text => el("p", { className: "dim" }, text);
+const card = (title, ...body) => el("section", null, el("h2", null, title), ...body);
+const chips = values => el("div", null, values.map(i => el("span", { className: "chip" }, i)));
+
+function footer(f) {
+  const logo = el("img", { className: "logo", src: f.logo, alt: "", width: 20, height: 20, referrerPolicy: "no-referrer" });
+  logo.addEventListener("error", () => logo.remove());
+  return el("div", { className: "foot" }, f.logo ? logo : null,
+    f.url ? el("a", { href: f.url, target: "_blank", rel: "noreferrer noopener" }, f.label) : null);
+}
+
+function sourceCard(c) {
+  if (!c.ok) return card(c.title, el("p", { className: "error" }, "Unavailable: " + c.error), footer(c.footer));
+  return card(c.title,
+    // short values share a row; long ones (a summary, a list) get the whole row
+    c.facts.length ? el("div", { className: "grid" }, c.facts.map(([k, v]) =>
+      el("div", { className: v.length > 45 ? "cell wide" : "cell" }, el("small", null, k), el("div", null, v)))) : null,
+    c.chips.map(g => [el("p", { className: "dim" }, g.label), chips(g.items)]),
+    c.items.length ? el("ul", { className: c.items.some(i => i.url || i.sub) ? "" : "compact" }, c.items.map(i => el("li", null,
+      i.url ? el("a", { href: i.url, target: "_blank", rel: "noreferrer noopener" }, i.text) : i.text,
+      " ", el("span", { className: "dim" }, i.sub)))) : null,
+    c.note ? note(c.note) : null,
+    footer(c.footer));
+}
+
+function render(d) {
+  const v = d.verdict;
+  const out = [el("section", { className: "verdict " + v.level },
+    el("strong", null, v.title), note(v.detail), el("p", { className: "mono" }, d.value.replaceAll(".", "[.]")))];
+  if (d.actions) out.push(card("What to do",
+    note(d.actions.lead),
+    d.actions.groups.map(g => [el("h3", null, g.when), el("ul", null, g.steps.map(s => el("li", null, s)))])));
+  out.push(...d.cards.map(sourceCard));
+  if (d.ips.length && d.host !== d.ips[0] || d.kind === "domain") out.push(card("DNS", d.ips.length ? chips(d.ips) : note("Does not resolve to a public address.")));
+  if (d.off.length) out.push(card("Sources that are off",
+    note("Add the key to your .env file to turn a source on."),
+    chips(d.off.map(o => o.title + ": " + o.key_name))));
+  return out;
+}
+
+const form = document.getElementById("form"), out = document.getElementById("out"), go = document.getElementById("go");
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  go.disabled = true;
+  out.replaceChildren(note("Checking sources…"));
+  try {
+    const res = await fetch("/api/lookup?q=" + encodeURIComponent(document.getElementById("q").value),
+      { headers: { "X-Threatcat": "1" } });
+    const data = await res.json();
+    out.replaceChildren(...(res.ok ? render(data) : [el("p", { className: "error" }, data.error)]));
+  } catch {
+    out.replaceChildren(el("p", { className: "error" }, "Could not reach the threatcat server."));
+  } finally {
+    go.disabled = false;
+  }
+});
+</script>
+<script>
+// Easter egg: up up down down left right left right b a. Esc or a click ends it.
+(() => {
+  const code = ["arrowup","arrowup","arrowdown","arrowdown","arrowleft","arrowright","arrowleft","arrowright","b","a"];
+  let typed = [], stop = null;
+  addEventListener("keydown", e => {
+    if (e.key === "Escape" && stop) return stop();
+    typed = [...typed, e.key.toLowerCase()].slice(-code.length);
+    if (!stop && typed.join() === code.join()) {
+      e.preventDefault();
+      const box = document.getElementById("q");
+      box.value = box.value.replace(/b$/i, "");
+      typed = [];
+      stop = fly();
+    }
+  });
+
+  // An original loop: semitones above A3, one per eighth note, null is a rest.
+  const lead = [0,7,12,7,10,null,7,3, 5,12,17,12,15,null,12,8, 3,10,15,10,14,15,17,null, 19,17,15,12,14,10,7,null];
+  const bass = [-12,-12,-7,-7,-9,-9,-5,-5];
+
+  function music() {
+    const audio = new (window.AudioContext || window.webkitAudioContext)();
+    const out = audio.createGain();
+    out.gain.value = 0.07;
+    out.connect(audio.destination);
+    const beat = 0.14;
+    let step = 0, next = audio.currentTime + 0.05;
+    function note(semi, at, len, type, level) {
+      const osc = audio.createOscillator(), g = audio.createGain();
+      osc.type = type;
+      osc.frequency.value = 220 * 2 ** (semi / 12);
+      g.gain.setValueAtTime(level, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + len);
+      osc.connect(g).connect(out);
+      osc.start(at);
+      osc.stop(at + len);
+    }
+    const timer = setInterval(() => {
+      for (; next < audio.currentTime + 0.3; next += beat, step++) {
+        const n = lead[step % lead.length];
+        if (n !== null) note(n + 12, next, beat * 0.9, "square", 0.6);
+        if (step % 2 === 0) note(bass[Math.floor(step / 4) % bass.length], next, beat * 1.8, "triangle", 1);
+      }
+    }, 60);
+    return () => { clearInterval(timer); audio.close(); };
+  }
+
+  function fly() {
+    const c = el("canvas", { className: "egg", title: "Click or press Esc to close" });
+    document.body.append(c);
+    const x = c.getContext("2d");
+    const stars = Array.from({ length: 70 }, () => [Math.random(), Math.random(), 1 + Math.random() * 3]);
+    const stripes = ["#54c424", "#f2f4f3", "#8b9894", "#54c424", "#f2f4f3", "#8b9894"];
+    const silence = music();
+    let frame;
+
+    const shape = (fill, points, edge) => {
+      x.beginPath();
+      points.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py));
+      x.closePath();
+      x.fillStyle = fill; x.fill();
+      if (edge) { x.strokeStyle = edge; x.lineWidth = 3; x.stroke(); }
+    };
+    const oval = (fill, px, py, rx, ry, edge) => {
+      x.beginPath(); x.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      x.fillStyle = fill; x.fill();
+      if (edge) { x.strokeStyle = edge; x.lineWidth = 3; x.stroke(); }
+    };
+
+    function cat(t) {
+      const kick = Math.sin(t / 90) * 7;
+      // tail, body, paws
+      x.strokeStyle = "#5c7066"; x.lineWidth = 14; x.lineCap = "round";
+      x.beginPath(); x.moveTo(-70, 10); x.quadraticCurveTo(-112, 6 + kick, -108, -36 + kick * 2); x.stroke();
+      [-55, -25, 20, 48].forEach((px, i) => oval("#2f3d37", px, 38 + (i % 2 ? kick : -kick) * 0.7, 10, 16, "#8b9894"));
+      oval("#1b2a24", -10, 8, 74, 34, "#54c424");
+      // hood with ears, face, eyes, whiskers
+      shape("#5c7066", [[18,30],[28,-30],[24,-72],[52,-48],[74,-48],[102,-72],[98,-30],[108,30],[63,48]], "#a9b8b0");
+      oval("#030a09", 63, 6, 34, 30);
+      shape("#54c424", [[40,-4],[58,4],[46,10]]);
+      shape("#54c424", [[86,-4],[68,4],[80,10]]);
+      x.strokeStyle = "#f2f4f3"; x.lineWidth = 1.5;
+      [[-1,0],[-1,9],[1,0],[1,9]].forEach(([side, dy]) => {
+        x.beginPath(); x.moveTo(63 + side * 14, 18 + dy / 2); x.lineTo(63 + side * 52, 12 + dy); x.stroke();
+      });
+    }
+
+    function draw(t) {
+      const w = c.width = innerWidth, h = c.height = innerHeight;
+      x.fillStyle = "rgba(3,10,9,.92)"; x.fillRect(0, 0, w, h);
+      x.fillStyle = "#f2f4f3";
+      for (const [sx, sy, size] of stars) {
+        const px = ((sx * w - t * size * 0.08) % w + w) % w;
+        x.fillRect(px, sy * h, size, size);
+      }
+      const scale = Math.max(0.6, Math.min(2, w / 700));
+      const cx = w * 0.62, cy = h / 2 + Math.sin(t / 260) * 18 * scale;
+      // blocky, waving trail
+      const block = 26 * scale, band = 13 * scale;
+      for (let i = 0, end = cx - 60 * scale; end > 0; i++, end -= block) {
+        const wave = (Math.floor(t / 180) + i) % 2 ? 6 * scale : -6 * scale;
+        stripes.forEach((color, n) => {
+          x.fillStyle = color;
+          x.fillRect(end - block, cy - 3 * band + n * band + wave, block + 1, band + 1);
+        });
+      }
+      x.save(); x.translate(cx, cy); x.scale(scale, scale); cat(t); x.restore();
+      x.fillStyle = "#54c424"; x.textAlign = "center";
+      x.font = `700 ${34 * scale}px ui-monospace, Consolas, monospace`;
+      x.fillText("THREATCAT", w / 2, h - 60);
+      x.fillStyle = "#8b9894"; x.font = "14px system-ui";
+      x.fillText("click or press Esc to close", w / 2, h - 30);
+      frame = requestAnimationFrame(draw);
+    }
+    frame = requestAnimationFrame(draw);
+
+    function end() {
+      cancelAnimationFrame(frame); clearTimeout(timer); silence(); c.remove(); stop = null;
+    }
+    const timer = setTimeout(end, 20000);
+    c.addEventListener("click", end);
+    return end;
+  }
+})();
+</script>
+</body>
+</html>

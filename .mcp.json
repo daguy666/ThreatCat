@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "threat-intel": {
+      "command": "C:/Users/daguy/threat-intel/.venv/Scripts/python.exe",
+      "args": ["C:/Users/daguy/threat-intel/server/threat_intel_mcp.py"],
+      "env": {
+        "OTX_API_KEY": "${OTX_API_KEY:-}",
+        "NVD_API_KEY": "${NVD_API_KEY:-}"
+      }
+    }
+  }
+}

@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ThreatCat and threat-intel
+.env
+.venv/
+.cache/
+reports/
+
+__pycache__/
+*.tmp
+.claude/settings.local.json
