@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 700" width="960" height="700" role="img" aria-labelledby="t d" font-family="Segoe UI, system-ui, sans-serif">
+<title id="t">How a ThreatCat lookup works</title>
+<desc id="d">You paste an indicator, ThreatCat works out what it is, asks the matching sources, then shows a red, yellow or green verdict with next steps. A threat actor name gets a profile instead.</desc>
+<style>
+  .wire { fill:none; stroke:#54c424; stroke-width:2; stroke-dasharray:7 7; animation:march 1s linear infinite; }
+  .src { animation:glow 3s ease-in-out infinite; }
+  .lamp { animation:lamp 3s steps(1,end) infinite; }
+  @keyframes march { to { stroke-dashoffset:-14; } }
+  @keyframes glow { 0%,100% { fill:#e6e8e7; } 50% { fill:#54c424; } }
+  @keyframes lamp { 0% { opacity:1; } 33.4% { opacity:.25; } }
+  @media (prefers-reduced-motion:reduce) { .wire,.src,.lamp { animation:none; } .yarn { display:none; } }
+</style>
+<rect width="960" height="700" rx="16" fill="#030a09"/>
+<rect x="330" y="24" width="300" height="50" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="480" y="55" font-size="17" fill="#e6e8e7" font-weight="600" text-anchor="middle">Paste something suspicious</text>
+<path class="wire" d="M480 74V108"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 74V108" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0;0.25;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.0;0.25"/></g>
+<rect x="330" y="108" width="300" height="50" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="480" y="139" font-size="15" fill="#e6e8e7" font-weight="400" text-anchor="middle">ThreatCat works out what it is</text>
+<path class="wire" d="M480 158V184H130V216"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 158V184H130V216" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.125;0.375;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.125;0.375"/></g>
+<path class="wire" d="M480 158V184H365V216"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 158V184H365V216" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.125;0.375;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.125;0.375"/></g>
+<path class="wire" d="M480 158V184H600V216"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 158V184H600V216" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.125;0.375;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.125;0.375"/></g>
+<path class="wire" d="M480 158V184H835V216"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 158V184H835V216" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.125;0.375;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.125;0.375"/></g>
+<rect x="25" y="216" width="210" height="46" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="130" y="245" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">IP · domain · link</text>
+<path class="wire" d="M130 262V300"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M130 262V300" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.55;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.3;0.55"/></g>
+<rect x="260" y="216" width="210" height="46" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="365" y="245" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">File hash</text>
+<path class="wire" d="M365 262V300"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M365 262V300" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.55;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.3;0.55"/></g>
+<rect x="495" y="216" width="210" height="46" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="600" y="245" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Email · phone</text>
+<path class="wire" d="M600 262V300"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M600 262V300" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.55;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.3;0.55"/></g>
+<rect x="730" y="216" width="210" height="46" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="835" y="245" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Threat actor name</text>
+<path class="wire" d="M835 262V300"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M835 262V300" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.55;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.3;0.55"/></g>
+<rect x="25" y="300" width="210" height="190" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="130" y="345.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:0.0s">OTX · VirusTotal</text>
+<text x="130" y="369.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:0.3s">AbuseIPDB · Pulsedive</text>
+<text x="130" y="393.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:0.6s">Shodan · urlscan.io</text>
+<text x="130" y="417.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:0.9s">crt.sh · RDAP</text>
+<text x="130" y="441.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:1.2s">Malwarebytes</text>
+<text x="130" y="455.0" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">domains and links</text>
+<rect x="260" y="300" width="210" height="190" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="365" y="387.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:1.5s">AlienVault OTX</text>
+<text x="365" y="411.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:1.8s">VirusTotal</text>
+<rect x="495" y="300" width="210" height="190" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="600" y="399.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:2.1s">Malwarebytes</text>
+<rect x="730" y="300" width="210" height="190" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="835" y="375.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:2.4s">MITRE ATT&amp;CK</text>
+<text x="835" y="389.0" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">profile and techniques</text>
+<text x="835" y="411.0" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle" class="src" style="animation-delay:2.7s">AlienVault OTX</text>
+<text x="835" y="425.0" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">recent reports</text>
+<path class="wire" d="M130 490V515H365V540"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M130 490V515H365V540" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.8;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.55;0.8"/></g>
+<path class="wire" d="M365 490V515H365V540"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M365 490V515H365V540" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.8;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.55;0.8"/></g>
+<path class="wire" d="M600 490V515H365V540"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M600 490V515H365V540" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.8;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.55;0.8"/></g>
+<path class="wire" d="M835 490V540"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M835 490V540" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.8;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.55;0.8"/></g>
+<rect x="25" y="540" width="680" height="66" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="150" y="580" font-size="18" fill="#e6e8e7" font-weight="700" text-anchor="middle">TL;DR verdict</text>
+<circle class="lamp" cx="285" cy="573" r="10" fill="#ff6b6b" style="animation-delay:-3s"/>
+<text x="303" y="578" font-size="13" fill="#e6e8e7">RED: bad</text>
+<circle class="lamp" cx="425" cy="573" r="10" fill="#f2c230" style="animation-delay:-2s"/>
+<text x="443" y="578" font-size="13" fill="#e6e8e7">YELLOW: check</text>
+<circle class="lamp" cx="565" cy="573" r="10" fill="#54c424" style="animation-delay:-1s"/>
+<text x="583" y="578" font-size="13" fill="#e6e8e7">GREEN: ok so far</text>
+<rect x="730" y="540" width="210" height="66" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="835" y="569" font-size="16" fill="#e6e8e7" font-weight="700" text-anchor="middle">Actor profile</text>
+<text x="835" y="590" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">plus home safety steps</text>
+<path class="wire" d="M365 606V632"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M365 606V632" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.75;1.0;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.75;0.999"/></g>
+<rect x="25" y="632" width="680" height="46" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="365" y="661" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle">Source cards with report links · What to do, when something is flagged</text>
+</svg>

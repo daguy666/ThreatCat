@@ -4,6 +4,10 @@ AI slopped osint tool.
 
 The web app is in [threatcat](threatcat/README.md). The rest of this repo is the tooling it builds on.
 
+## How it works
+
+![Animated flowchart: an indicator is identified, sent to matching sources, and returned as a verdict with next steps](docs/flow.svg)
+
 ## threat-intel
 
 Repeatable threat-intel briefs: search terms in, prioritised mitigations + HTML dashboard out.
