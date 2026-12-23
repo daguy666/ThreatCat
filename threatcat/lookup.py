@@ -189,7 +189,7 @@ def lookup(text: str) -> dict[str, Any]:
     for (source, target_kind, target_value, _), card in zip(active, cards):
         card["footer"] = footer(source.run, target_kind, target_value, ips)
         if card.get("report"):
-            card["footer"].update(url=card["report"], label="Open full report")
+            card["footer"].update(url=card["report"], label=card.get("report_label", "Open full report"))
 
     if url:
         # a well-known host says nothing about one particular page on it

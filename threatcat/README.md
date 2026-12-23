@@ -12,6 +12,10 @@ From the `threat-intel` folder:
 
 Then open http://127.0.0.1:8765. It listens on this computer only.
 
+To use it from a phone on your home network, add `THREATCAT_HOST=0.0.0.0` to `.env`, restart, allow
+port 8765 through Windows Firewall for private networks, and open `http://<this PC's address>:8765`.
+There is no password and no encryption, so only do this on a network you trust.
+
 ## Keys
 
 Read from environment variables or `threat-intel\.env`, one `NAME=value` per line.

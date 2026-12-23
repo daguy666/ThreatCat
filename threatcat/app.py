@@ -1,23 +1,42 @@
-"""threatcat web app. Listens on this computer only."""
+"""threatcat web app. Listens on this computer only, unless THREATCAT_HOST=0.0.0.0."""
 from __future__ import annotations
 
+import ipaddress
 import json
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from lookup import TIError, lookup
+from sources import api_key as setting
 
-HOST, PORT = "127.0.0.1", 8765
+# 0.0.0.0 lets other devices on your network use it. There is no password.
+HOST, PORT = setting("THREATCAT_HOST") or "127.0.0.1", 8765
 PAGE = Path(__file__).with_name("index.html")
 LOGO = Path(__file__).with_name("logo.webp")
 SOC = Path(__file__).with_name("soc.svg")
 
 
+def allowed_host(header: str) -> bool:
+    """Only this computer's own names and private addresses. A website using DNS
+    rebinding arrives under its own domain name, so it is refused."""
+    name, _, port = header.rpartition(":")
+    if port != str(PORT):
+        return False
+    me = socket.gethostname().lower()
+    if name.lower() in ("localhost", me, f"{me}.local"):
+        return True
+    try:
+        return ipaddress.ip_address(name).is_private
+    except ValueError:
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         # Refuse other Host names so a website cannot reach this server by DNS rebinding.
-        if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
+        if not allowed_host(self.headers.get("Host") or ""):
             return self._send(403, "text/plain", b"forbidden")
         url = urlsplit(self.path)
         if url.path == "/":

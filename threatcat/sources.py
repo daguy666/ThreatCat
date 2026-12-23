@@ -396,7 +396,10 @@ def pulsedive(kind, value, ips, key):
     if r.status_code == 404 or d.get("error"):
         if "not found" not in str(d.get("error", "")).lower():
             raise TIError(f"Pulsedive: {clean(d.get('error'), 150)}")
-        out = result(note="Pulsedive has no record of this.", facts=[("Requests left", left)])
+        out = result(note="Pulsedive has never catalogued this. That is not a clean result, so go by the "
+                          "other sources. You can submit it on their Analyze page; choose a passive scan so "
+                          "the host is not contacted." + (f" Requests left: {left}." if left else ""))
+        out["report"], out["report_label"] = "https://pulsedive.com/analyze/", "Open Pulsedive's Analyze page"
     else:
         risk = clean(d.get("risk"), 20).lower()
         flag = None
