@@ -1,4 +1,4 @@
-// The private urlscan.io scan button. Nothing is submitted until it is pressed and confirmed.
+// The private urlscan.io scan button. Nothing is submitted until it is pressed; links that could act on an account need a second press.
 const Scan = (() => {
   const headers = { "X-Threatcat": "1" };
   const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -43,14 +43,32 @@ const Scan = (() => {
     return box;
   }
 
+  // True if merely visiting the link might do something on your behalf: sign you in, unsubscribe, accept an invite.
+  function actsOnVisit(value) {
+    const link = value.replace(/^[a-z]+:\/\//i, "");
+    const slash = link.search(/[/?#]/);
+    const host = slash < 0 ? link : link.slice(0, slash), rest = slash < 0 ? "" : link.slice(slash);
+    return host.includes("@") || /[?#]./.test(rest)
+      || /reset|unsubscribe|opt-?out|verify|confirm|activate|invite|magic|token/i.test(rest)
+      || /[A-Za-z0-9_-]{24,}/.test(rest); // a long code in the path
+  }
+
   function panel(d) {
     if (d.scanned) return card("Private scan", note("Done. The result is below and in the TL;DR."));
     const button = el("button", { type: "button" }, "Scan privately with urlscan.io");
     const status = note("Visits the page from urlscan.io's servers and takes about 30 seconds. Only you can see the result.");
+    let warned = false;
     button.addEventListener("click", async () => {
-      if (!confirm("urlscan.io will visit this address:\n\n" + d.value +
-        "\n\nDo not scan password reset, sign-in or unsubscribe links. Scan it privately?")) return;
+      if (!warned && actsOnVisit(d.value)) {
+        warned = true;
+        button.textContent = "Scan anyway";
+        status.className = "warning";
+        status.textContent = "This link carries a code or an action. Visiting it could sign in, reset or unsubscribe " +
+          "whoever it was sent to. If that is you, do not scan it.";
+        return;
+      }
       button.disabled = true;
+      status.className = "dim";
       status.textContent = "Submitting…";
       try {
         const { id } = await ask("/api/scan", { method: "POST", body: JSON.stringify({ url: d.value }) });
