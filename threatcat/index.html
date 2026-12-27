@@ -92,6 +92,9 @@
   ul.tree li { margin:3px 0; }
   ul.tree code { display:block; padding:3px 8px; background:var(--cell); border-radius:5px; overflow-wrap:anywhere; }
   h2.quiet { margin:28px 0 10px; }
+  .actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-bottom:14px; }
+  .actions section { margin:0; }
+  .actions button { margin-bottom:6px; }
 </style>
 </head>
 <body>
@@ -242,10 +245,12 @@ function render(d) {
     el("ul", { className: "rows" }, t.rows.map(r =>
       el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))),
     d.cards.some(c => c.empty) ? note("No results from: " + d.cards.filter(c => c.empty).map(c => c.title).join(", ")) : null)];
-  if (["url", "domain", "ip"].includes(d.kind)) out.push(Scan.panel(d));
+  // the action boxes share a row; they stack on a narrow screen
+  out.push(el("div", { className: "actions" },
+    ["url", "domain", "ip"].includes(d.kind) ? Scan.panel(d) : null,
+    d.kind === "hash" ? chainPanel(d) : null,
+    Report.panel(d)));
   if (d.related) out.push(relatedCard(d.related));
-  if (d.kind === "hash") out.push(chainPanel(d));
-  out.push(Report.panel(d));
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),
     d.actions.groups.map(g => [el("h3", null, g.when), el("ul", null, g.steps.map(s => el("li", null, s)))])));
