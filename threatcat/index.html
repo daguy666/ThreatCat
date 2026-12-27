@@ -45,6 +45,9 @@
   a { color:var(--accent); }
   .error { color:var(--bad); }
   .egg { position:fixed; inset:0; z-index:10; cursor:pointer; }
+  .egg-link { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); z-index:11; white-space:nowrap;
+              padding:9px 18px; border:1px solid var(--accent); border-radius:8px; background:#0b1513;
+              font:700 14px var(--mono); letter-spacing:.12em; text-decoration:none; box-shadow:0 0 16px rgba(84,196,36,.45); }
   .grid { display:grid; grid-auto-flow:row dense; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:1px;
           border:1px solid var(--cell-line); border-radius:8px; overflow:hidden; margin-bottom:10px; }
   .cell { background:var(--cell); padding:6px 10px; font-size:13px; line-height:1.4; overflow-wrap:anywhere;
@@ -369,7 +372,8 @@ form.addEventListener("submit", event => {
 
   function fly() {
     const c = el("canvas", { className: "egg", title: "Click or press Esc to close" });
-    document.body.append(c);
+    const link = el("a", { className: "egg-link", href: "/dashboard" }, "API OPERATIONS →");
+    document.body.append(c, link);
     const x = c.getContext("2d");
     const stars = Array.from({ length: 70 }, () => [Math.random(), Math.random(), 1 + Math.random() * 3]);
     const stripes = ["#54c424", "#f2f4f3", "#8b9894", "#54c424", "#f2f4f3", "#8b9894"];
@@ -437,7 +441,7 @@ form.addEventListener("submit", event => {
     frame = requestAnimationFrame(draw);
 
     function end() {
-      cancelAnimationFrame(frame); clearTimeout(timer); silence(); c.remove(); stop = null;
+      cancelAnimationFrame(frame); clearTimeout(timer); silence(); c.remove(); link.remove(); stop = null;
     }
     const timer = setTimeout(end, 20000);
     c.addEventListener("click", end);
