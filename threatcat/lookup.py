@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from recommend import actor_advice, recommend
 from sources import SOURCES, Source, TIError, api_key, footer
 import actors  # after sources, which puts ../server on the path
+import related
 
 _DOMAIN_RE = re.compile(r"(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{2,59})")
 
@@ -246,4 +247,5 @@ def lookup(text: str, as_typed: bool = False) -> dict[str, Any]:
         actions = recommend("url" if url else kind, summary)
     return {"kind": "url" if url else kind, "value": url or value, "host": value, "ips": ips,
             "cards": cards, "off": off, "verdict": summary,
-            "tldr": light, "actions": actions}
+            "tldr": light, "actions": actions,
+            "related": related.build(cards) if kind in ("ip", "domain", "hash") else None}

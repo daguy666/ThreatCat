@@ -9,41 +9,81 @@ const Report = (() => {
   // Feed data is untrusted, so everything placed in the report is escaped.
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const defang = v => String(v).replace(/^http/i, "hxxp").replaceAll(".", "[.]").replaceAll("@", "[@]");
-  const link = (url, text) => /^https:\/\//.test(url || "") ? `<a href="${esc(url)}">${esc(text)}</a>` : esc(text);
+  const link = (url, text) => /^https:\/\//.test(url || "") ? `<a href="${esc(url)}" style="color:#7ddf55">${esc(text)}</a>` : esc(text);
   // Google Docs keeps tables, cell shading and inline styles, but little else from HTML.
-  const TONE = { red: ["#fdecea", "#b3261e"], yellow: ["#fff4d6", "#8a5a00"], green: ["#e8f5e3", "#2e7d14"],
-    grey: ["#eef0ef", "#55605c"] };
+  const TONE = { red: ["#2a1112", "#ff6b6b"], yellow: ["#2a2210", "#f2c230"], green: ["#10261a", "#54c424"],
+    grey: ["#151d1b", "#9aa7a3"] };
+  const BRAND = { dark: "#030a09", green: "#54c424", deep: "#1d5c0c", tint: "#10261a" };
   const LEVEL = { bad: "red", warn: "yellow", good: "green" };
   const INTERNAL = ["API use", "Requests left"]; // your quota counters do not belong in a report
-  const LINE = "border:1pt solid #d5dbd8";
+  const LINE = "border:1pt solid #27472f";
+  const TEXT = "#e6e8e7", DIM = "#8b9894", CARD = "#0b1513";
 
   const span = (text, style) => `<span style="${style}">${text}</span>`;
-  const para = (text, style = "") => `<p style="margin:0 0 4pt;${style}">${text}</p>`;
-  const small = text => para(esc(text), "font-size:9pt;color:#6b7773");
-  const list = rows => rows.length ? `<ul>${rows.map(r => `<li>${r}</li>`).join("")}</ul>` : "";
+  const para = (text, style = "") => `<p style="margin:0 0 4pt;color:${TEXT};${style}">${text}</p>`;
+  const small = text => para(esc(text), `font-size:9pt;color:${DIM}`);
+  const list = rows => rows.length ? `<ul>${rows.map(r => `<li style="color:${TEXT}">${r}</li>`).join("")}</ul>` : "";
   const cell = (content, width, style = "") =>
-    `<td style="width:${width}pt;padding:5pt 8pt;vertical-align:top;${LINE};${style}">${content}</td>`;
+    `<td style="width:${width}pt;padding:5pt 8pt;vertical-align:top;${LINE};background-color:${CARD};${style}">${content}</td>`;
   const table = rows => rows.length ? `<table style="border-collapse:collapse;width:468pt">${
     rows.map(r => `<tr>${r.join("")}</tr>`).join("")}</table>` : "";
-  const heading = text => `<h2 style="font-size:14pt;color:#1d5c0c;margin:18pt 0 6pt">${esc(text)}</h2>`;
+  // a full-width colored bar: Docs keeps cell shading, so headings are one-cell tables
+  const bar = (content, fill, edge) => table([[cell(content, 468, `background-color:${fill};border:1pt solid ${edge}`)]]);
+  const heading = text => para("&nbsp;", "font-size:6pt") +
+    bar(`<h2 style="font-size:13pt;color:#ffffff;margin:0">${esc(text)}</h2>`, BRAND.deep, BRAND.deep) +
+    para("&nbsp;", "font-size:4pt");
+  const columns = (...names) => names.map(([text, width]) =>
+    cell(para(esc(text), "font-weight:bold;color:#54c424"), width, `background-color:${BRAND.dark}`));
   const facts = rows => table(rows.map(([k, v]) =>
-    [cell(para(esc(k), "font-weight:bold;color:#55605c"), 120, "background-color:#f4f6f5"), cell(para(esc(v)), 348)]));
+    [cell(para(esc(k), `font-weight:bold;color:${BRAND.green}`), 120, `background-color:${BRAND.tint}`), cell(para(esc(v)), 348)]));
 
   // an actor's name is not an indicator, so it is left as written
   const subject = d => d.kind === "actor" ? d.value : defang(d.value);
 
   const clip = text => text.length > 70 ? text.slice(0, 70).trimEnd() + "…" : text;
 
+  const fact = (d, name) => {
+    for (const c of d.cards) for (const [k, v] of c.ok ? c.facts : []) if (k === name) return v;
+    return "";
+  };
+
+  // "trojan.viking/looked" with types "trojan, worm, virus" reads as "Trojan / worm (viking), 58 of 69 engines"
+  function threatName(d) {
+    const label = fact(d, "Threat label"), types = fact(d, "Threat type").split(", ").filter(Boolean).slice(0, 2);
+    const family = label.split(".")[1]?.split("/")[0] || "";
+    const kind = types.join(" / ");
+    let text = kind ? kind[0].toUpperCase() + kind.slice(1) + (family ? ` (${family})` : "") : label;
+    const counts = fact(d, "Engine results").match(/\d+/g)?.map(Number);
+    if (text && counts) text += `, ${counts[0] + counts[1]} of ${counts.reduce((a, b) => a + b, 0)} engines`;
+    return { text, family };
+  }
+
+  // a 64-character hash makes a file hard to find in Drive
+  function fileName(d, when) {
+    const family = threatName(d).family;
+    const what = d.kind === "hash" ? (family ? family + " - " : "") + d.value.slice(0, 12) : subject(d).slice(0, 60);
+    return `ThreatCat report - ${what} - ${when.toISOString().slice(0, 10)}`;
+  }
+
+  // engine results read best as two columns: who said it, and what they called it
+  const engines = items => table([columns(["Engine", 160], ["What it found", 308]), ...items.map(i => {
+    const [name, ...found] = i.text.split(": ");
+    return [cell(para(esc(name), "font-weight:bold"), 160), cell(para(esc(found.join(": ")), `color:${TONE.red[1]}`), 308)];
+  })]);
+
   function details(c) {
     const tone = c.ok && c.flag ? TONE[LEVEL[c.flag.level]] : null;
-    const out = [`<h3 style="font-size:12pt;margin:14pt 0 4pt">${esc(c.title)}</h3>`];
-    if (tone) out.push(para(span(esc(c.flag.title), `color:${tone[1]};font-weight:bold`)));
+    const [fill, ink] = tone || TONE.grey;
+    const out = [para("&nbsp;", "font-size:6pt"),
+      bar(`<h3 style="font-size:12pt;color:${ink};margin:0">${esc(c.title)}</h3>`, fill, ink)];
+    if (tone) out.push(para(span(esc(c.flag.title), `color:${ink};font-weight:bold`)));
     if (!c.ok) out.push(small("Unavailable: " + c.error));
     else {
       out.push(facts(c.facts.filter(([k]) => !INTERNAL.includes(k))),
         ...c.chips.map(g => para(`<b>${esc(g.label)}:</b> ${esc(g.items.join(" · "))}`, "font-size:10pt")),
-        list(c.items.slice(0, 5).map(i => link(i.url, i.text) + (i.sub ? " " + span(esc(clip(i.sub)), "color:#6b7773;font-size:9pt") : ""))),
-        c.items.length > 5 ? small(`${c.items.length - 5} more not shown.`) : "",
+        c.title === "VirusTotal" ? engines(c.items)
+          : list(c.items.slice(0, 5).map(i => link(i.url, i.text) + (i.sub ? " " + span(esc(clip(i.sub)), `color:${DIM};font-size:9pt`) : "")))
+            + (c.items.length > 5 ? small(`${c.items.length - 5} more not shown.`) : ""),
         c.note ? small(c.note) : "");
     }
     if (c.footer.url) out.push(para(link(c.footer.url, c.footer.label), "font-size:9pt"));
@@ -55,33 +95,47 @@ const Report = (() => {
     const headline = t.headline || (v.level === "none" && t.light === "yellow" ? "Not enough to tell" : v.title);
     const [fill, ink] = TONE[t.light] || TONE.grey;
     const out = [
-      para(span("Threat", "color:#111111") + span("Cat", "color:#2e7d14"), "font-size:28pt;font-weight:bold;margin:0"),
-      para("THREAT INTELLIGENCE REPORT", "font-size:9pt;color:#6b7773;margin:0 0 12pt"),
-      table([[cell(
-        para(esc(t.badge || t.light.toUpperCase()), `font-size:22pt;font-weight:bold;color:${ink}`) +
-        para(esc(headline), "font-size:13pt;font-weight:bold") + para(esc(t.detail || v.detail), "color:#333333"),
-        468, `background-color:${fill};border:1.5pt solid ${ink}`)]]),
+      bar(para(span("Threat", "color:#ffffff") + span("Cat", `color:${BRAND.green}`), "font-size:30pt;font-weight:bold;margin:0") +
+        para("THREAT INTEL &nbsp;|&nbsp; OSINT &nbsp;|&nbsp; INVESTIGATION", `font-size:9pt;color:${BRAND.green};margin:0`),
+        BRAND.dark, BRAND.green),
+      para("&nbsp;", "font-size:6pt"),
+      table([[
+        cell(para(esc(t.badge || t.light.toUpperCase()), "font-size:22pt;font-weight:bold;color:#030a09;text-align:center"), 120,
+          `background-color:${ink};border:1.5pt solid ${ink};vertical-align:middle`),
+        cell(para(esc(threatName(d).text || headline), `font-size:15pt;font-weight:bold;color:${ink}`) +
+          para(esc(t.detail || v.detail), ""), 348, `background-color:${fill};border:1.5pt solid ${ink}`)]]),
       para("&nbsp;"),
       facts([["Indicator", subject(d)], ["Type", d.kind], ["Checked", when.toLocaleString()],
-        ...(d.ips.length ? [["Resolves to", d.ips.map(defang).join(", ")]] : [])])];
+        ...(d.ips.length ? [["Resolves to", d.ips.map(defang).join(", ")]] : []),
+        ...[["File type", "File type"], ["File size", "Size"], ["First submitted", "First submitted"]]
+          .filter(([, name]) => d.kind === "hash" && fact(d, name)).map(([label, name]) => [label, fact(d, name)])])];
     if (t.rows.length) {
-      out.push(heading("At a glance"), table(t.rows.map(r => {
+      out.push(heading("At a glance"), table([columns(["Source", 160], ["Result", 80], ["Why", 228]), ...t.rows.map(r => {
         const [bg, fg] = TONE[r.light];
         return [cell(para(esc(r.source), "font-weight:bold"), 160),
           cell(para(esc(r.light === "grey" ? "NO ANSWER" : r.light.toUpperCase()), `font-weight:bold;color:${fg}`), 80,
             `background-color:${bg}`),
           cell(para(esc(r.why)), 228)];
-      })));
+      })]));
+    }
+    if (d.related) {
+      const r = d.related;
+      const rows = [...r.actors.map(a => ["Actor", a.name, a.why]), ...r.malware.map(m => ["Malware", m.name, m.why])];
+      out.push(heading("Related actors and campaigns"), small("Leads from the sources, not proof of who is behind it."));
+      if (rows.length) out.push(table([columns(["Type", 70], ["Name", 120], ["Why it is listed", 278]),
+        ...rows.map(([type, name, why]) => [cell(para(esc(type)), 70),
+          cell(para(esc(name), "font-weight:bold"), 120), cell(para(esc(why)), 278)])]));
+      out.push(list(r.reports.map(p => link(p.url, p.name) + " " + span(esc(p.date), `color:${DIM};font-size:9pt`))));
     }
     if (d.actions) {
       out.push(heading("What to do"), para(esc(d.actions.lead)),
         ...d.actions.groups.map(g => para(`<b>${esc(g.when)}</b>`) + list(g.steps.map(esc))));
     }
-    out.push(heading("Details by source"), ...d.cards.map(details));
+    out.push(`<hr style="page-break-before:always">`, heading("Technical details"), ...d.cards.map(details));
     if (d.off.length) out.push(small("Not checked (no key): " + d.off.map(o => o.title).join(", ")));
     out.push(`<hr>`, small("A match is evidence, not proof, and a clean result does not guarantee safety. "
       + "Generated by ThreatCat."));
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:Arial;font-size:10.5pt;color:#1a1a1a">${out.join("")}</body></html>`;
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body bgcolor="${BRAND.dark}" style="background-color:${BRAND.dark};font-family:Arial;font-size:10.5pt;color:${TEXT}">${out.join("")}</body></html>`;
   }
 
   // Loaded before the button is pressed: a sign-in window opened after a wait gets blocked.
@@ -114,7 +168,7 @@ const Report = (() => {
 
   async function upload(d, when, access) {
     const boundary = "threatcat" + crypto.randomUUID();
-    const meta = { name: `ThreatCat report - ${subject(d).slice(0, 80)} - ${when.toISOString().slice(0, 10)}`,
+    const meta = { name: fileName(d, when),
       mimeType: "application/vnd.google-apps.document" }; // Drive converts the HTML to a Google Doc
     const body = [`--${boundary}`, "Content-Type: application/json; charset=UTF-8", "", JSON.stringify(meta),
       `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "", html(d, when), `--${boundary}--`, ""].join("\r\n");

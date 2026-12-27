@@ -87,7 +87,8 @@ def otx(kind, value, ips, key):
     elif count:
         flag = ("bad", f"Named in {plural(count, 'OTX threat report')}",
                 "Read the reports to judge relevance. Being listed does not prove it is malicious.")
-    return result(
+    pulses = d.get("recent_pulses") or []
+    out = result(
         flag=flag,
         clean_bill=not count,
         facts=[("Reports", str(count)), ("Known good", ", ".join(known_good)),
@@ -96,8 +97,16 @@ def otx(kind, value, ips, key):
                     " · ".join(x for x in [day(p.get("modified")), p.get("adversary"),
                                            *(p.get("malware_families") or [])] if x),
                     p.get("url") or "")
-               for p in d.get("recent_pulses") or []],
+               for p in pulses],
     )
+    out["links"] = {
+        "actors": [p["adversary"] for p in pulses if p.get("adversary")],
+        "malware": [m for p in pulses for m in p.get("malware_families") or []],
+        # only reports that name an actor or malware say anything about a campaign
+        "reports": [(p["name"], p["url"], day(p.get("modified"))) for p in pulses
+                    if p.get("url") and p.get("name") and (p.get("adversary") or p.get("malware_families"))],
+    }
+    return out
 
 
 def mitre_attack(kind, value, ips, key):
@@ -301,7 +310,7 @@ def virustotal(kind, value, ips, key):
     threat = a.get("popular_threat_classification") or {}
     votes = a.get("total_votes") or {}
     categories = sorted({clean(c, 40) for c in (a.get("categories") or {}).values()})
-    return result(
+    out = result(
         flag=flag,
         clean_bill=bool(total) and not bad + odd,
         facts=[
@@ -331,6 +340,10 @@ def virustotal(kind, value, ips, key):
         items=[item(f"{name}: {found or 'flagged'}") for _, name, found in hits[:10]],
         note=f"Showing 10 of {len(hits)} engines that flagged it. The full report has the rest." if len(hits) > 10 else "",
     )
+    family = clean(threat.get("suggested_threat_label"), 100).partition(".")[2].split("/")[0]
+    out["links"] = {"malware": [clean(n.get("value"), 60) for n in (threat.get("popular_threat_name") or [])[:3]]
+                    or ([family] if family else [])}
+    return out
 
 
 def _when(stamp: Any) -> str:
@@ -455,6 +468,7 @@ def pulsedive(kind, value, ips, key):
             chips=[("Threats", names(d.get("threats"), "name")), ("Feeds", names(d.get("feeds"), "name")),
                    ("Risk factors", names(d.get("riskfactors"), "description"))],
         )
+        out["links"] = {"malware": names(d.get("threats"), "name")}
         if d.get("iid"):
             out["report"] = f"https://pulsedive.com/indicator/?iid={int(d['iid'])}"
     _pd_cache[value] = (time.time(), out)

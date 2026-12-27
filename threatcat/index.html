@@ -82,6 +82,7 @@
           border:1px solid var(--accent); border-radius:8px; }
   .zoom img { display:block; max-width:100%; }
   .zoom::backdrop { background:rgba(0,0,0,.85); }
+  button.pick { margin:0 6px 4px 0; padding:2px 10px; font-size:13px; }
 </style>
 </head>
 <body>
@@ -165,6 +166,24 @@ function spelling(d) {
     el("p", { className: "tally" }, pick("Search \u201c" + d.value + "\u201d anyway", d.value, true)))];
 }
 
+// Actors and malware the sources tie this to; a click looks the actor up.
+function relatedCard(r) {
+  const actor = name => el("button", { type: "button", className: "pick", onclick: () => {
+    document.getElementById("q").value = name;
+    search(true);
+  } }, name);
+  return card("Related actors and campaigns",
+    note("Leads from the sources, not proof of who is behind it."),
+    r.actors.length ? [el("h3", null, "Threat actors"), el("ul", null, r.actors.map(a =>
+      el("li", null, actor(a.name), " ", el("span", { className: "dim" }, a.why))))] : note("No source names a threat actor."),
+    r.malware.length ? [el("h3", null, "Malware"), el("ul", null, r.malware.map(m =>
+      el("li", null, el("b", null, m.name), " ", el("span", { className: "dim" }, m.why), " ",
+        (m.used_by || []).map(actor))))] : null,
+    r.reports.length ? [el("h3", null, "Campaign reports (OTX community)"), el("ul", null, r.reports.map(p =>
+      el("li", null, el("a", { href: p.url, target: "_blank", rel: "noreferrer noopener" }, p.name), " ",
+        el("span", { className: "dim" }, p.date))))] : null);
+}
+
 function render(d) {
   if (d.kind === "spelling") return spelling(d);
   const v = d.verdict;
@@ -181,6 +200,7 @@ function render(d) {
     el("ul", { className: "rows" }, t.rows.map(r =>
       el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
   if (["url", "domain", "ip"].includes(d.kind)) out.push(Scan.panel(d));
+  if (d.related) out.push(relatedCard(d.related));
   out.push(Report.panel(d));
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),

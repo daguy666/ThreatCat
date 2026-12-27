@@ -124,3 +124,10 @@ running ThreatCat.
 
 A scan really visits the link, so never scan password reset, sign-in or unsubscribe links. A public scan would
 show the page to everyone; `tests/test_urlscan_private.py` fails if a scan could be anything but private.
+
+## Related actors and campaigns
+
+Results for an IP, domain or file hash list any threat actors and malware the sources name, which groups MITRE
+ATT&CK says use that malware, and OTX reports about them. Click an actor to look it up. These are leads, not
+attribution: OTX reports are written by community members, and many groups share the same malware.
+
