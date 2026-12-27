@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="version" content="__VERSION__">
 <meta name="format-detection" content="telephone=no, email=no, address=no">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ThreatCat</title>
@@ -137,6 +138,7 @@
 <main>
   <h1><a href="/" title="Home"><img src="/logo.webp" alt="ThreatCat: threat intel, OSINT, investigation" width="1774" height="887"></a></h1>
   <p class="dim">Look up an IP address, domain, link, email address, phone number, file hash or threat actor. What you search is sent to the sources shown in the results. <a href="/dashboard">API dashboard</a></p>
+  <p class="error" id="stale" hidden>ThreatCat was updated. Restart it from the desktop icon to use the new version.</p>
   <form id="form">
     <input id="q" placeholder="IP, domain, link, email, phone, hash or threat actor" autocomplete="off" spellcheck="false" autofocus required>
     <button id="go">Look up</button>
@@ -329,9 +331,24 @@ function render(d) {
 }
 
 const form = document.getElementById("form"), out = document.getElementById("out"), go = document.getElementById("go");
+// Before each search: if the page on disk is newer than this one, reload it and carry the search over.
+// The search is carried in this tab's storage, not the address bar, so it stays out of browser history.
+async function outOfDate(asTyped) {
+  try {
+    const now = await (await fetch("/api/version")).json();
+    document.getElementById("stale").hidden = !now.restart;
+    if (now.page === document.querySelector('meta[name="version"]').content) return false;
+    sessionStorage.setItem("pending", JSON.stringify({ q: document.getElementById("q").value, asTyped: !!asTyped }));
+    location.reload();
+    return true;
+  } catch {
+    return false; // no answer or no storage: search with what we have
+  }
+}
 async function search(asTyped) {
   if (go.disabled) return;
   go.disabled = true;
+  if (await outOfDate(asTyped)) return;
   out.replaceChildren(document.getElementById("loading").content.cloneNode(true));
   loadFeed(); // hides it
   try {
@@ -376,6 +393,16 @@ document.getElementById("feed-toggle").addEventListener("click", () => {
 });
 setInterval(() => { if (!document.hidden) loadFeed(); }, 10000); // picks up lookups from your phone
 loadFeed();
+
+// finish a search that was interrupted to load the new page
+try {
+  const pending = JSON.parse(sessionStorage.getItem("pending"));
+  sessionStorage.removeItem("pending");
+  if (pending) {
+    document.getElementById("q").value = pending.q;
+    search(pending.asTyped);
+  }
+} catch { /* nothing to resume */ }
 form.addEventListener("submit", event => {
   event.preventDefault();
   search(false);

@@ -1,9 +1,11 @@
 """threatcat web app. Listens on this computer only, unless THREATCAT_HOST=0.0.0.0."""
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import socket
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -19,6 +21,21 @@ from sources import api_key as setting
 # 0.0.0.0 lets other devices on your network use it. There is no password.
 HOST, PORT = setting("THREATCAT_HOST") or "127.0.0.1", 8765
 PAGE = Path(__file__).with_name("index.html")
+STARTED = time.time()
+
+
+def page_version() -> str:
+    """Changes whenever the page or its scripts change on disk."""
+    digest = hashlib.sha256()
+    for path in sorted([PAGE, *PAGE.parent.glob("*.js")]):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+def needs_restart() -> bool:
+    """True if Python code changed after the server started; it keeps running the old code."""
+    folders = (PAGE.parent, PAGE.parent.parent / "server")
+    return any(p.stat().st_mtime > STARTED for folder in folders for p in folder.glob("*.py"))
 LOGO = Path(__file__).with_name("logo.webp")
 SOC = Path(__file__).with_name("soc.svg")
 
@@ -78,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, "text/plain", b"forbidden")
         url = urlsplit(self.path)
         if url.path == "/":
-            return self._send(200, "text/html; charset=utf-8", PAGE.read_bytes())
+            return self._send(200, "text/html; charset=utf-8", PAGE.read_bytes().replace(b"__VERSION__", page_version().encode()))
         if url.path == "/logo.webp":
             return self._send(200, "image/webp", LOGO.read_bytes())
         if url.path == "/soc.svg":
@@ -126,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "unknown range"})
             return self._json(200, {**usage.summary(span, offset), "virustotal": vt_quota.usage(),
                                     "submissions": history.activity(*usage.buckets(span, offset))})
+        if url.path == "/api/version":
+            return self._json(200, {"page": page_version(), "restart": needs_restart()})
         if url.path == "/api/recent":
             if self.headers.get("X-Threatcat") != "1":
                 return self._json(403, {"error": "forbidden"})
