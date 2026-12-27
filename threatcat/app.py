@@ -126,6 +126,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"card": behaviour.fetch(digest, setting("VIRUSTOTAL_API_KEY"))})
             except TIError as exc:
                 return self._json(400, {"error": str(exc)})
+        if url.path == "/investigation":
+            return self._send(200, "text/html; charset=utf-8", PAGE.with_name("investigation.html").read_bytes())
+        if url.path == "/investigation.js":
+            return self._send(200, "text/javascript; charset=utf-8", PAGE.with_name("investigation.js").read_bytes())
         if url.path == "/dashboard":
             return self._send(200, "text/html; charset=utf-8", PAGE.with_name("dashboard.html").read_bytes())
         if url.path == "/dashboard.js":
@@ -157,7 +161,10 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(url.query)
             try:
                 result = lookup(query.get("q", [""])[0][:2000], "as_typed" in query)
-                history.record(result)
+                if "replay" not in query:  # test runs from the feed must not look like new submissions
+                    history.record(result)
+                if result.get("value"):
+                    result["safe"] = history.safe(result["kind"], result["value"])
                 return self._json(200, result)
             except TIError as exc:
                 return self._json(400, {"error": str(exc)})

@@ -1,0 +1,337 @@
+// Investigation page: run several lookups, then show how the indicators relate.
+// Everything from a source is shown defanged and only ever as text.
+const MAX = 10;
+// colours checked for colour-blind separation on this background
+const KINDS = { ip: ["IP address", "#338ced"], domain: ["Domain", "#00a888"], malware: ["Malware", "#e76624"],
+  actor: ["Threat actor", "#e24d8b"], report: ["OTX report", "#9887ef"], network: ["Network (weak link)", "#d28e05"],
+  other: ["Other indicator", "#8b9894"] };
+const RINGS = { red: "#eb6263", yellow: "#fbb315", green: "#54c424", grey: "#6b7773" };
+let results = [], skipWait = false, replay = false;
+
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  Object.assign(node, attrs || {});
+  node.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== ""));
+  return node;
+}
+function svg(tag, attrs, ...kids) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...kids);
+  return node;
+}
+const pause = ms => new Promise(done => setTimeout(done, ms));
+const refang = s => s.replace(/\[:\/\/\]/g, "://").replace(/\[\.\]|\(\.\)/g, ".").replace(/\[@\]/g, "@").replace(/\[:\]/g, ":")
+  .replace(/^hxxp/i, "http").replace(/^fxp/i, "ftp");
+const defang = s => String(s).replace(/^http/i, "hxxp").replace("://", "[://]").replace(/\./g, "[.]").replace(/@/g, "[@]");
+const clip = (s, n = 34) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+
+// One per line, or CSV (commas or tabs). Quote a value that itself contains a comma; a header row is ignored.
+const HEADERS = new Set(["indicator", "indicators", "ioc", "iocs", "value", "type"]);
+function parse(text) {
+  const fields = [...text.matchAll(/"((?:[^"\n]|"")*)"|[^,\t\r\n]+/g)].map(m => (m[1] ?? m[0]).replace(/""/g, '"').trim());
+  return [...new Set(fields.filter(f => f && !HEADERS.has(f.toLowerCase())).map(refang))];
+}
+
+async function ask(query, asTyped) {
+  const res = await fetch(`/api/lookup?q=${encodeURIComponent(query)}${asTyped ? "&as_typed=1" : ""}${replay ? "&replay=1" : ""}`, { headers: { "X-Threatcat": "1" } });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+// VirusTotal allows 4 a minute, so a longer list waits for it (other answers are cached meanwhile)
+async function lookUp(query, position) {
+  for (;;) {
+    let d = await ask(query);
+    if (d.kind === "spelling") throw new Error("not a recognised name" + (d.suggestions?.length ? `; did you mean ${d.suggestions[0]}?` : ""));
+    const limited = d.cards.find(c => c.title === "VirusTotal" && !c.ok && /a minute; try again in (\d+)/.test(c.error));
+    if (!limited || skipWait) return d;
+    let seconds = +/in (\d+) seconds/.exec(limited.error)[1] + 1;
+    $("skip").hidden = false;
+    while (seconds-- > 0 && !skipWait) {
+      $("status").textContent = `${position}: waiting ${seconds}s for VirusTotal's 4-a-minute limit…`;
+      await pause(1000);
+    }
+    $("skip").hidden = true;
+  }
+}
+
+// keep only what this page shows, and name the things an indicator can share with another
+function digest(d) {
+  const things = new Map(); // key -> {kind, name, why}
+  const add = (kind, value, why) => {
+    const name = String(value || "").trim();
+    if (name) things.set(kind + ":" + name.toLowerCase(), { kind, name: kind === "report" || kind === "actor" || kind === "malware" || kind === "network" ? name : defang(name), why });
+  };
+  const good = d.cards.some(c => c.flag?.level === "good"); // known-good things collect junk reports
+  const value = d.value.toLowerCase();
+  let host = "";
+  if (d.kind === "url" || d.kind === "domain") host = d.host;
+  if (d.kind === "email") host = value.split("@")[1];
+  if (host && !/^[\d.]+$/.test(host) && !host.includes(":")) add("domain", host, d.kind === "domain" ? "is" : "uses the domain");
+  for (const ip of d.ips || []) add("ip", ip, d.kind === "ip" ? "is" : "resolves to");
+  const facts = {};
+  for (const c of d.cards) {
+    if (!c.ok) continue;
+    for (const [k, v] of c.facts) if (v && !facts[k]) facts[k] = v;
+    for (const [k, v] of c.facts) if (k === "Network" || k === "Organisation") add("network", v, "is on");
+    if (!good && c.title.startsWith("AlienVault OTX"))
+      for (const i of c.items.slice(0, 10)) if (i.url) things.set("report:" + i.url, { kind: "report", name: i.text, why: "is named in" });
+  }
+  for (const a of d.related?.actors || []) add("actor", a.name, "is tied to the actor");
+  for (const m of d.related?.malware || []) add("malware", m.name, "is tied to the malware");
+  if (d.kind === "actor") add("actor", d.value, "is");
+  return {
+    kind: d.kind, safe: d.safe, value, host: (host || "").toLowerCase(), ips: d.ips || [],
+    light: d.tldr.badge ? "grey" : d.tldr.light, badge: d.tldr.badge || d.tldr.light.toUpperCase(),
+    headline: d.tldr.headline || d.verdict.title,
+    flagged: d.tldr.rows.filter(r => r.light === "red").map(r => r.source),
+    country: facts.Country || "", network: facts.Network || facts.Organisation || "",
+    things: [...things].map(([key, t]) => ({ key, ...t })),
+  };
+}
+
+// indicators are points; so is anything they can share
+function network() {
+  const nodes = new Map(), edges = [];
+  const good = results.filter(r => !r.error);
+  good.forEach((r, i) => nodes.set("in:" + i, { id: "in:" + i, indicator: r, kind: r.kind, name: r.safe }));
+  const self = r => r.kind === "ip" ? "ip:" + r.ips[0] : r.kind === "domain" ? "domain:" + r.value
+    : r.kind === "actor" ? "actor:" + r.value : null;
+  const own = new Map(good.map((r, i) => [self(r), "in:" + i]).filter(([k]) => k));
+  good.forEach((r, i) => {
+    for (const t of r.things) {
+      const target = own.get(t.key);
+      if (target === "in:" + i) continue; // itself
+      if (target) { edges.push({ a: "in:" + i, b: target, why: t.why === "is" ? "matches" : t.why }); continue; }
+      if (!nodes.has(t.key)) nodes.set(t.key, { id: t.key, kind: t.kind, name: t.name, users: 0 });
+      nodes.get(t.key).users++;
+      edges.push({ a: "in:" + i, b: t.key, why: t.why });
+    }
+    // one listed domain under another
+    good.forEach((other, j) => {
+      if (i !== j && other.kind === "domain" && r.host && r.host !== other.value && r.host.endsWith("." + other.value))
+        edges.push({ a: "in:" + i, b: "in:" + j, why: "is a subdomain of" });
+    });
+  });
+  return { nodes, edges };
+}
+
+function visible() {
+  const { nodes, edges } = network();
+  const all = $("everything").checked;
+  const extra = {};
+  const keep = new Set([...nodes.values()].filter(n => {
+    if (n.indicator || n.users > 1) return true;
+    if (!all) return false;
+    const owner = edges.find(e => e.b === n.id).a;
+    return (extra[owner] = (extra[owner] || 0) + 1) <= 8; // a few each, or the graph becomes a hairball
+  }).map(n => n.id));
+  return { nodes: [...nodes.values()].filter(n => keep.has(n.id)), edges: edges.filter(e => keep.has(e.a) && keep.has(e.b)) };
+}
+
+// a small force layout: points push apart, lines pull together
+function layout(nodes, edges, W, H) {
+  nodes.forEach((n, i) => {
+    const angle = 2 * Math.PI * i / nodes.length;
+    n.x = W / 2 + Math.cos(angle) * W / 3; n.y = H / 2 + Math.sin(angle) * H / 3;
+  });
+  const at = new Map(nodes.map(n => [n.id, n]));
+  const ideal = Math.max(70, Math.min(170, Math.sqrt(W * H / Math.max(1, nodes.length))));
+  for (let step = 0; step < 300; step++) {
+    const heat = 12 * (1 - step / 300) + .5;
+    nodes.forEach(n => { n.dx = (W / 2 - n.x) * .15; n.dy = (H / 2 - n.y) * .2; });
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j], x = a.x - b.x || .1, y = a.y - b.y || .1, d2 = x * x + y * y;
+      const push = ideal * ideal / d2 * .25;
+      a.dx += x * push; a.dy += y * push; b.dx -= x * push; b.dy -= y * push;
+    }
+    for (const e of edges) {
+      const a = at.get(e.a), b = at.get(e.b), x = a.x - b.x, y = a.y - b.y, pull = Math.hypot(x, y) / ideal * .12;
+      a.dx -= x * pull; a.dy -= y * pull; b.dx += x * pull; b.dy += y * pull;
+    }
+    nodes.forEach(n => {
+      const d = Math.hypot(n.dx, n.dy) || 1, move = Math.min(d, heat);
+      n.x = Math.max(24, Math.min(W - 24, n.x + n.dx / d * move));
+      n.y = Math.max(24, Math.min(H - 34, n.y + n.dy / d * move));
+    });
+  }
+}
+
+function graph() {
+  const box = $("graph"), { nodes, edges } = visible();
+  const W = Math.max(320, box.clientWidth), H = Math.min(640, 340 + nodes.length * 8);
+  layout(nodes, edges, W, H);
+  const at = new Map(nodes.map(n => [n.id, n]));
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Relations between the indicators; also listed below" });
+  const tip = el("div", { className: "tip", hidden: true });
+  const lines = edges.map(e => svg("line", { stroke: e.b.startsWith("network:") ? "#5b4a1c" : "#3f7a52", "stroke-width": 1.5,
+    "stroke-dasharray": e.b.startsWith("network:") ? "4 4" : "" }));
+  const groups = nodes.map(n => {
+    const big = !!n.indicator, color = (KINDS[n.kind] || KINDS.other)[1];
+    const label = svg("text", { "text-anchor": "middle", y: big ? 28 : 19 });
+    label.textContent = clip(n.name, n.kind === "hash" ? 14 : big ? 40 : 26);
+    const g = svg("g", { class: "node" },
+      svg("circle", big ? { r: 13, fill: color, stroke: RINGS[n.indicator.light], "stroke-width": 5 } : { r: 7, fill: color }), label);
+    return g;
+  });
+  const place = () => {
+    nodes.forEach((n, i) => {
+      groups[i].setAttribute("transform", `translate(${n.x},${n.y})`);
+      // keep labels at the edges inside the picture
+      groups[i].lastChild.setAttribute("text-anchor", n.x < 110 ? "start" : n.x > W - 110 ? "end" : "middle");
+    });
+    edges.forEach((e, i) => {
+      const a = at.get(e.a), b = at.get(e.b);
+      for (const [k, v] of [["x1", a.x], ["y1", a.y], ["x2", b.x], ["y2", b.y]]) lines[i].setAttribute(k, v);
+    });
+  };
+  nodes.forEach((n, i) => {
+    let dragging = false;
+    groups[i].addEventListener("pointerenter", () => {
+      const near = new Set([n.id]);
+      edges.forEach(e => { if (e.a === n.id) near.add(e.b); if (e.b === n.id) near.add(e.a); });
+      nodes.forEach((m, j) => groups[j].classList.toggle("faded", !near.has(m.id)));
+      edges.forEach((e, j) => lines[j].classList.toggle("faded", e.a !== n.id && e.b !== n.id));
+      tip.hidden = false;
+      tip.replaceChildren(el("b", null, n.name), el("div", { className: "dim" },
+        n.indicator ? `${n.kind} · ${n.indicator.badge}` : (KINDS[n.kind] || KINDS.other)[0]),
+        ...edges.filter(e => e.a === n.id || e.b === n.id).slice(0, 12)
+          .map(e => el("div", null, `${clip(at.get(e.a).name, 30)} ${e.why} ${clip(at.get(e.b).name, 30)}`)));
+    });
+    groups[i].addEventListener("pointerleave", () => {
+      if (dragging) return;
+      [...groups, ...lines].forEach(x => x.classList.remove("faded"));
+      tip.hidden = true;
+    });
+    groups[i].addEventListener("pointerdown", e => { dragging = true; groups[i].setPointerCapture(e.pointerId); });
+    groups[i].addEventListener("pointerup", () => { dragging = false; });
+    groups[i].addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const r = root.getBoundingClientRect();
+      n.x = Math.max(10, Math.min(W - 10, (e.clientX - r.left) * W / r.width));
+      n.y = Math.max(10, Math.min(H - 10, (e.clientY - r.top) * H / r.height));
+      place();
+    });
+  });
+  root.append(...lines, ...groups);
+  place();
+  box.replaceChildren(root, tip);
+}
+
+function glance() {
+  const open = r => { // hand the search to the lookup page, keeping it out of the address bar
+    sessionStorage.setItem("pending", JSON.stringify({ q: r.query, asTyped: false }));
+    location.href = "/";
+  };
+  $("glance").replaceChildren(el("table", null,
+    el("tr", null, ["Indicator", "Type", "Verdict", "Summary", "Country / network", "Tied to", ""].map(h => el("th", null, h))),
+    results.map(r => r.error
+      ? el("tr", null, el("td", { className: "what" }, defang(r.query)), el("td", { colSpan: 6, className: "dim" }, "Not looked up: " + r.error))
+      : el("tr", null, el("td", { className: "what" }, r.safe), el("td", null, r.kind),
+        el("td", null, el("span", { className: "v " + r.light }, el("i", null), r.badge)),
+        el("td", null, r.headline, r.flagged.length ? el("div", { className: "dim" }, "Flagged by " + r.flagged.join(", ")) : null),
+        el("td", null, [r.country, r.network].filter(Boolean).join(" · ") || "—"),
+        el("td", null, r.things.filter(t => (t.kind === "actor" || t.kind === "malware") && t.name.toLowerCase() !== r.value).slice(0, 5).map(t => el("div", null, t.name))),
+        el("td", null, el("button", { type: "button", onclick: () => open(r) }, "Full lookup"))))));
+}
+
+function connections() {
+  const { nodes, edges } = network();
+  const rows = [];
+  for (const n of nodes.values()) if (!n.indicator && n.users > 1) rows.push([KINDS[n.kind][0], n.name,
+    edges.filter(e => e.b === n.id).map(e => nodes.get(e.a).name)]);
+  for (const e of edges) if (nodes.get(e.a).indicator && nodes.get(e.b).indicator)
+    rows.push(["Direct", `${nodes.get(e.a).name} ${e.why} ${nodes.get(e.b).name}`, [nodes.get(e.a).name, nodes.get(e.b).name]]);
+  const order = ["Direct", "Threat actor", "Malware", "OTX report", "Domain", "IP address", "Network (weak link)"];
+  rows.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || b[2].length - a[2].length);
+  $("links").replaceChildren(rows.length ? el("table", null,
+    el("tr", null, ["Link", "What they share", "Indicators"].map(h => el("th", null, h))),
+    rows.map(([kind, what, who]) => el("tr", null, el("td", null, kind), el("td", { className: "what" }, what),
+      el("td", { className: "what" }, [...new Set(who)].map(w => el("div", null, w))))))
+    : el("p", { className: "dim" }, "No connections found between these. That does not prove they are unrelated."));
+}
+
+function show() {
+  $("results").hidden = !results.length;
+  if (!results.length) return;
+  const seen = new Set(visible().nodes.filter(n => !n.indicator).map(n => n.kind));
+  $("legend").replaceChildren(
+    ...Object.entries(KINDS).filter(([k]) => seen.has(k) || results.some(r => !r.error && (KINDS[r.kind] ? r.kind : "other") === k))
+      .map(([, [name, color]]) => el("span", null, el("i", { style: `background:${color}` }), name)),
+    ...Object.entries({ red: "Red verdict", yellow: "Yellow", green: "Green" })
+      .map(([k, name]) => el("span", null, el("i", { className: "ring", style: `border-color:${RINGS[k]}` }), name)));
+  glance(); graph(); connections();
+}
+
+async function run(fromFeed) {
+  const queries = parse($("input").value);
+  if (!queries.length || $("run").disabled) return;
+  const list = queries.slice(0, MAX);
+  $("run").disabled = $("random").disabled = true;
+  skipWait = false;
+  replay = fromFeed === true;
+  results = [];
+  show();
+  for (const [i, query] of list.entries()) {
+    const position = `${i + 1} of ${list.length}`;
+    $("status").textContent = `Looking up ${position}: ${defang(query)}`;
+    try {
+      results.push({ query, ...digest(await lookUp(query, position)) });
+    } catch (error) {
+      results.push({ query, error: error.message });
+    }
+    show();
+  }
+  $("status").textContent = `Done: ${list.length} looked up.` + (queries.length > MAX ? ` Only the first ${MAX} were used.` : "");
+  $("run").disabled = $("random").disabled = false;
+  try { sessionStorage.setItem("investigation", JSON.stringify({ input: $("input").value, results })); } catch { /* not kept */ }
+}
+
+$("run").addEventListener("click", () => run());
+
+// five random indicators from the live feed. The feed holds them defanged and without query strings.
+async function randomFive() {
+  if ($("run").disabled) return;
+  let rows = [];
+  try {
+    rows = (await (await fetch("/api/recent", { headers: { "X-Threatcat": "1" } })).json()).rows;
+  } catch {
+    $("status").textContent = "Could not reach the threatcat server.";
+    return;
+  }
+  const pool = rows.map(r => r.indicator.replace(/\?…$/, "")).filter(v => !v.endsWith("…")); // cut-off ones cannot be rebuilt
+  if (!pool.length) {
+    $("status").textContent = "The live feed is empty. Look something up first.";
+    return;
+  }
+  for (let i = pool.length - 1; i > 0; i--) { // shuffle
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  $("input").value = pool.slice(0, 5).map(v => v.includes(",") ? `"${v}"` : v).join("\n");
+  run(true);
+}
+$("random").addEventListener("click", randomFive);
+// Enter investigates; Shift+Enter starts a new line
+$("input").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  run();
+});
+$("skip").addEventListener("click", () => { skipWait = true; });
+$("clear").addEventListener("click", () => {
+  results = []; $("input").value = ""; $("status").textContent = "";
+  sessionStorage.removeItem("investigation");
+  show();
+});
+$("everything").addEventListener("change", graph);
+addEventListener("resize", () => results.length && graph());
+
+// coming back from a full lookup keeps the investigation
+try {
+  const saved = JSON.parse(sessionStorage.getItem("investigation"));
+  if (saved) { $("input").value = saved.input; results = saved.results; show(); }
+} catch { /* start fresh */ }

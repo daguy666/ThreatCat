@@ -157,3 +157,11 @@ saved, nothing in the list is clickable, and logins and query strings are cut fr
 in `.cache/history.db` on this PC. Anyone who can open ThreatCat can see the list. **Turn feed off** hides it in
 that browser; lookups are still recorded. To erase the list, delete that file.
 \n
+
+## Investigation
+
+`/investigation` takes up to 10 indicators, pasted as CSV or typed one per line with Shift+Enter (Enter starts; defanged input is fine), looks each one up, and shows a summary table,
+a relations graph and a list of what they share: addresses, domains, malware, actors, OTX reports and networks.
+Longer lists pause for VirusTotal's 4-a-minute limit; you can skip the wait. These are leads, not proof.
+**Test with 5 random from the feed** picks past indicators and runs them without counting them as new submissions.
+\n
