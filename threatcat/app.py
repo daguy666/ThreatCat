@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import urlscan_scan
 from lookup import TIError, lookup
 from sources import api_key as setting
 
@@ -34,6 +35,36 @@ def allowed_host(header: str) -> bool:
 
 
 class Handler(BaseHTTPRequestHandler):
+    def _may_scan(self) -> bool:
+        """Scans send a link out under your account, so only this PC may start or read them."""
+        return (allowed_host(self.headers.get("Host") or "") and self.headers.get("X-Threatcat") == "1"
+                and self.client_address[0] in ("127.0.0.1", "::1"))
+
+    def _scan_get(self, path: str, scan_id: str) -> None:
+        if not self._may_scan():
+            return self._json(403, {"error": "Scanning only works on the PC that runs ThreatCat."})
+        key = setting("URLSCAN_API_KEY")
+        try:
+            if path == "/api/screenshot":
+                image = urlscan_scan.screenshot(scan_id, key)
+                return self._send(200, "image/png", image) if image else self._json(404, {"error": "no screenshot"})
+            card = urlscan_scan.fetch(scan_id, key)
+            return self._json(200, {"card": card})
+        except TIError as exc:
+            return self._json(400, {"error": str(exc)})
+
+    def do_POST(self) -> None:
+        if self.path != "/api/scan" or not self._may_scan():
+            return self._json(403, {"error": "Scanning only works on the PC that runs ThreatCat."})
+        try:
+            size = min(int(self.headers.get("Content-Length") or 0), 8192)
+            url = str(json.loads(self.rfile.read(size))["url"])
+            self._json(200, {"id": urlscan_scan.submit(url, setting("URLSCAN_API_KEY"))})
+        except TIError as exc:
+            self._json(400, {"error": str(exc)})
+        except (ValueError, KeyError, TypeError):
+            self._json(400, {"error": "bad request"})
+
     def do_GET(self) -> None:
         # Refuse other Host names so a website cannot reach this server by DNS rebinding.
         if not allowed_host(self.headers.get("Host") or ""):
@@ -50,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/favicon.ico", "/icon.png"):
             name, ctype = ("threatcat.ico", "image/x-icon") if url.path.endswith("ico") else ("icon.png", "image/png")
             return self._send(200, ctype, PAGE.with_name(name).read_bytes())
+        if url.path == "/scan.js":
+            return self._send(200, "text/javascript; charset=utf-8", PAGE.with_name("scan.js").read_bytes())
         if url.path == "/report.js":
             return self._send(200, "text/javascript; charset=utf-8", PAGE.with_name("report.js").read_bytes())
         if url.path == "/api/config":
@@ -57,6 +90,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(403, {"error": "forbidden"})
             # a client ID only names the app to Google; it is not a secret
             return self._json(200, {"google_client_id": setting("GOOGLE_CLIENT_ID")})
+        if url.path in ("/api/scan", "/api/screenshot"):
+            return self._scan_get(url.path, parse_qs(url.query).get("id", [""])[0])
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.

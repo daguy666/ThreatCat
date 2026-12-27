@@ -75,6 +75,13 @@
   @keyframes wag { from { transform:rotate(-12deg); } to { transform:rotate(14deg); } }
   @keyframes roll { to { transform:rotate(360deg); } }
   @media (prefers-reduced-motion:reduce) { .chase * { animation:none !important; } .chase svg { left:calc(50% - 120px); } }
+  .shot { display:block; width:min(100%,420px); margin-bottom:10px; padding:0; overflow:hidden; cursor:zoom-in;
+          background:none; border:1px solid var(--cell-line); border-radius:8px; }
+  .shot img { display:block; width:100%; }
+  .zoom { max-width:96vw; max-height:96vh; padding:0; overflow:auto; cursor:zoom-out; background:var(--bg);
+          border:1px solid var(--accent); border-radius:8px; }
+  .zoom img { display:block; max-width:100%; }
+  .zoom::backdrop { background:rgba(0,0,0,.85); }
 </style>
 </head>
 <body>
@@ -111,6 +118,7 @@
   <p class="dim">Checking sources…</p>
 </template>
 <script src="/report.js"></script>
+<script src="/scan.js"></script>
 <script>
 // Everything from the feeds is untrusted, so it is only ever inserted as text.
 function el(tag, attrs, ...kids) {
@@ -133,6 +141,7 @@ function footer(f) {
 function sourceCard(c) {
   if (!c.ok) return card(c.title, el("p", { className: "error" }, "Unavailable: " + c.error), footer(c.footer));
   return card(c.title,
+    c.scan_id ? Scan.picture(c.scan_id) : null,
     // short values share a row; long ones (a summary, a list) get the whole row
     c.facts.length ? el("div", { className: "grid" }, c.facts.map(([k, v]) =>
       el("div", { className: v.length > 45 ? "cell wide" : "cell" }, el("small", null, k), el("div", null, v)))) : null,
@@ -171,6 +180,7 @@ function render(d) {
       el("span", null, dot(l), count(l) + " " + (l === "grey" ? "no answer" : l)))) : null,
     el("ul", { className: "rows" }, t.rows.map(r =>
       el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
+  if (["url", "domain", "ip"].includes(d.kind)) out.push(Scan.panel(d));
   out.push(Report.panel(d));
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),

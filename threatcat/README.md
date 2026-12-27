@@ -115,9 +115,12 @@ automatically, put this in `.git/hooks/pre-push`:
     .venv/Scripts/python.exe -I tools/check_secrets.py
     .venv/Scripts/python.exe -I tests/test_urlscan_private.py
 
-## urlscan.io: nothing is published
+## urlscan.io: private scans only
 
-ThreatCat only searches existing urlscan.io scans; it never submits one. A public scan would show the page,
-and anything sensitive on it, to everyone. Any scan feature added later must use private visibility.
-`tests/test_urlscan_private.py` fails if scan submission appears in the code.
+A lookup only searches existing urlscan.io scans. Results for an IP, domain or link also have a **Scan privately
+with urlscan.io** button. It asks first, submits a private scan, and shows the screenshot (click it for full size), final address, page
+details and verdict; the verdict is added to the TL;DR. It needs `URLSCAN_API_KEY` and works only on the PC
+running ThreatCat.
 
+A scan really visits the link, so never scan password reset, sign-in or unsubscribe links. A public scan would
+show the page to everyone; `tests/test_urlscan_private.py` fails if a scan could be anything but private.
