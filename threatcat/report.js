@@ -71,6 +71,13 @@ const Report = (() => {
     return [cell(para(esc(name), "font-weight:bold"), 160), cell(para(esc(found.join(": ")), `color:${TONE.red[1]}`), 308)];
   })]);
 
+  // indented lines show which process started which
+  const processes = (nodes, depth = 0) => nodes.map(n =>
+    para((depth ? "└ " : "") + esc(n.name), `margin:0 0 2pt ${depth * 18}pt;font-family:Courier New;font-size:9pt`) +
+    processes(n.children, depth + 1)).join("");
+  const chain = stages => table([columns(["Stage", 120], ["Techniques seen", 348]), ...stages.map(s =>
+    [cell(para(esc(s.stage), `font-weight:bold;color:${BRAND.green}`), 120), cell(para(esc(s.steps.join(" · "))), 348)])]);
+
   function details(c) {
     const tone = c.ok && c.flag ? TONE[LEVEL[c.flag.level]] : null;
     const [fill, ink] = tone || TONE.grey;
@@ -86,6 +93,8 @@ const Report = (() => {
             + (c.items.length > 5 ? small(`${c.items.length - 5} more not shown.`) : ""),
         c.note ? small(c.note) : "");
     }
+    if (c.tree?.length) out.push(para("<b>Process tree</b>"), processes(c.tree));
+    if (c.chain?.length) out.push(para("<b>Attack stages (MITRE ATT&amp;CK)</b>"), chain(c.chain));
     if (c.footer.url) out.push(para(link(c.footer.url, c.footer.label), "font-size:9pt"));
     return out.join("");
   }

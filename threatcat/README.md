@@ -131,3 +131,11 @@ Results for an IP, domain or file hash list any threat actors and malware the so
 ATT&CK says use that malware, and OTX reports about them. Click an actor to look it up. These are leads, not
 attribution: OTX reports are written by community members, and many groups share the same malware.
 
+## Attack chains
+
+- **File hash:** press **Show attack chain** for the process tree, ATT&CK stages, network connections, dropped
+  files and registry keys that VirusTotal's sandboxes recorded. It uses one VirusTotal lookup. Nothing is
+  uploaded or run.
+- **Threat actor:** the MITRE card shows its known techniques by stage, and the OTX card lists indicators from the
+  newest reports naming it. The stages cover all its recorded activity, not one particular attack.
+

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
 
 import ti_otx  # noqa: E402  (also loads OTX_API_KEY from .env)
-from ti_common import TIError, clean, http_get_json  # noqa: E402
+from ti_common import TIError, clean, defang_indicator, http_get_json  # noqa: E402
 
 import actors  # noqa: E402
 import vt_quota  # noqa: E402
@@ -109,26 +109,34 @@ def otx(kind, value, ips, key):
     return out
 
 
+# the order an intrusion usually moves through
+TACTICS = ["reconnaissance", "resource-development", "initial-access", "execution", "persistence",
+           "privilege-escalation", "stealth", "defense-evasion", "defense-impairment", "credential-access",
+           "discovery", "lateral-movement", "collection", "command-and-control", "exfiltration", "impact"]
+
+
+def chain_of(techniques: list[list[Any]]) -> list[dict[str, Any]]:
+    """[id, name, tactics] rows grouped into stages, in attack order."""
+    stages: dict[str, list[str]] = {}
+    for tid, name, tactics in techniques:
+        for tactic in tactics or ["other"]:
+            stages.setdefault(tactic, []).append(f"{tid} {name}".strip())
+    order = sorted(stages, key=lambda t: TACTICS.index(t) if t in TACTICS else len(TACTICS))
+    return [{"stage": t.replace("-", " ").capitalize(), "steps": stages[t]} for t in order]
+
+
 def mitre_attack(kind, value, ips, key):
     g = actors.find(value)
     if not g:
         return result(note="MITRE ATT&CK has no group by this name. Check the spelling or try another alias. "
                            "That does not mean the actor is not real.")
-    by_tactic: dict[str, list[str]] = {}
-    for tid, name, tactics in g["techniques"]:
-        for tactic in tactics or ["other"]:
-            by_tactic.setdefault(tactic, []).append(f"{tid} {name}")
-    order = ["reconnaissance", "resource-development", "initial-access", "execution", "persistence",
-             "privilege-escalation", "stealth", "defense-evasion", "defense-impairment", "credential-access",
-             "discovery", "lateral-movement", "collection", "command-and-control", "exfiltration", "impact"]
-    tactics = sorted(by_tactic, key=lambda t: order.index(t) if t in order else len(order))
     out = result(
         facts=[("Name", g["name"]), ("ATT&CK ID", g["id"]), ("Profile updated", g["modified"]),
                ("Techniques", str(len(g["techniques"]))), ("Malware and tools", str(len(g["software"]))),
                ("About", g["description"])],
-        chips=[("Also known as", g["aliases"]), ("Malware and tools used", g["software"]),
-               *((t.replace("-", " ").capitalize(), by_tactic[t]) for t in tactics)],
+        chips=[("Also known as", g["aliases"]), ("Malware and tools used", g["software"])],
     )
+    out["chain"] = chain_of(g["techniques"])
     out["report"] = f"https://attack.mitre.org/groups/{g['id']}/"
     return out
 
@@ -136,7 +144,19 @@ def mitre_attack(kind, value, ips, key):
 def otx_actor(kind, value, ips, key):
     d = ti_otx.search_pulses(value, limit=25)
     pulses = [p for p in d["pulses"] if p["mentions_query"]]
+    found: dict[str, dict[str, None]] = {}
+    for p in pulses[:3]:
+        try:
+            rows = ti_otx.get_pulse_indicators_raw(p["id"], limit=100)
+        except TIError:
+            continue
+        for row in rows:
+            kind_name, raw = clean(row.get("type"), 30), str(row.get("indicator", ""))
+            if raw:
+                found.setdefault(kind_name, {})[defang_indicator(clean(raw, 200), kind_name)] = None
     return result(
+        chips=[(f"Indicators: {k} ({len(v)} found)", list(v)[:10])
+               for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))],
         facts=[("Search matches", str(d.get("total_matches") or 0)), ("Listed below", str(len(pulses[:10])))],
         items=[item(p["name"] or "Untitled",
                     " · ".join(x for x in [day(p["modified"]), p["author"], *p["malware_families"][:3]] if x),

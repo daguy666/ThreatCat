@@ -8,8 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from lookup import TIError, lookup, parse_hash
+import behaviour
 import urlscan_scan
-from lookup import TIError, lookup
 from sources import api_key as setting
 
 # 0.0.0.0 lets other devices on your network use it. There is no password.
@@ -92,6 +93,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"google_client_id": setting("GOOGLE_CLIENT_ID")})
         if url.path in ("/api/scan", "/api/screenshot"):
             return self._scan_get(url.path, parse_qs(url.query).get("id", [""])[0])
+        if url.path == "/api/behaviour":
+            if self.headers.get("X-Threatcat") != "1":
+                return self._json(403, {"error": "forbidden"})
+            digest = parse_hash(parse_qs(url.query).get("hash", [""])[0])
+            if not digest:
+                return self._json(400, {"error": "that is not a file hash"})
+            try:
+                return self._json(200, {"card": behaviour.fetch(digest, setting("VIRUSTOTAL_API_KEY"))})
+            except TIError as exc:
+                return self._json(400, {"error": str(exc)})
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.

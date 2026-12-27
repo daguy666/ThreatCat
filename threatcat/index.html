@@ -83,6 +83,14 @@
   .zoom img { display:block; max-width:100%; }
   .zoom::backdrop { background:rgba(0,0,0,.85); }
   button.pick { margin:0 6px 4px 0; padding:2px 10px; font-size:13px; }
+  ol.chain { list-style:none; padding:0; margin:0 0 10px; }
+  ol.chain li { position:relative; margin:0 0 18px; padding:8px 12px 2px; background:var(--cell);
+                border:1px solid var(--cell-line); border-left:3px solid var(--accent); border-radius:8px; }
+  ol.chain li:not(:last-child)::after { content:"▼"; position:absolute; left:14px; bottom:-18px; font-size:11px; color:var(--accent); }
+  ul.tree { list-style:none; margin:0 0 10px; padding:0; font-size:12px; }
+  ul.tree ul.tree { margin:0 0 0 8px; padding-left:14px; border-left:1px solid var(--accent); }
+  ul.tree li { margin:3px 0; }
+  ul.tree code { display:block; padding:3px 8px; background:var(--cell); border-radius:5px; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -139,6 +147,37 @@ function footer(f) {
     f.url ? el("a", { href: f.url, target: "_blank", rel: "noreferrer noopener" }, f.label) : null);
 }
 
+// stages in attack order, top to bottom
+const chainView = stages => el("ol", { className: "chain" }, stages.map(s => el("li", null,
+  el("b", null, s.stage), chips(s.steps))));
+// which process started which
+const treeView = nodes => el("ul", { className: "tree" }, nodes.map(n => el("li", null,
+  el("code", null, n.name), n.children.length ? treeView(n.children) : null)));
+
+// fetched on request: it costs one VirusTotal lookup
+function chainPanel(d) {
+  if (d.behaved) return card("Attack chain", note("Loaded. It is below."));
+  const button = el("button", { type: "button" }, "Show attack chain");
+  const status = note("Process tree and ATT&CK stages from VirusTotal's sandboxes. Uses one VirusTotal lookup.");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    status.textContent = "Loading…";
+    try {
+      const res = await fetch("/api/behaviour?hash=" + encodeURIComponent(d.value), { headers: { "X-Threatcat": "1" } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      if (!button.isConnected) return;
+      d.cards.unshift(data.card);
+      d.behaved = true;
+      out.replaceChildren(...render(d));
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  return el("section", null, el("h2", null, "Attack chain"), button, status);
+}
+
 function sourceCard(c) {
   if (!c.ok) return card(c.title, el("p", { className: "error" }, "Unavailable: " + c.error), footer(c.footer));
   return card(c.title,
@@ -146,6 +185,8 @@ function sourceCard(c) {
     // short values share a row; long ones (a summary, a list) get the whole row
     c.facts.length ? el("div", { className: "grid" }, c.facts.map(([k, v]) =>
       el("div", { className: v.length > 45 ? "cell wide" : "cell" }, el("small", null, k), el("div", null, v)))) : null,
+    c.tree?.length ? [el("p", { className: "dim" }, "Process tree"), treeView(c.tree)] : null,
+    c.chain?.length ? [el("p", { className: "dim" }, "Attack stages (MITRE ATT&CK)"), chainView(c.chain)] : null,
     c.chips.map(g => [el("p", { className: "dim" }, g.label), chips(g.items)]),
     c.items.length ? el("ul", { className: c.items.some(i => i.url || i.sub) ? "" : "compact" }, c.items.map(i => el("li", null,
       i.url ? el("a", { href: i.url, target: "_blank", rel: "noreferrer noopener" }, i.text) : i.text,
@@ -201,6 +242,7 @@ function render(d) {
       el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
   if (["url", "domain", "ip"].includes(d.kind)) out.push(Scan.panel(d));
   if (d.related) out.push(relatedCard(d.related));
+  if (d.kind === "hash") out.push(chainPanel(d));
   out.push(Report.panel(d));
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),
