@@ -139,3 +139,10 @@ attribution: OTX reports are written by community members, and many groups share
 - **Threat actor:** the MITRE card shows its known techniques by stage, and the OTX card lists indicators from the
   newest reports naming it. The stages cover all its recorded activity, not one particular attack.
 
+## API dashboard
+
+`http://127.0.0.1:8765/dashboard` graphs the calls ThreatCat makes to each service over 1, 12 or 24 hours and
+7, 30 or 90 days. Click a service to remove it, or **only** to isolate it. It stores the time, service and
+success of each call in `.cache/usage.db` for 91 days, never what was searched. Counting starts when this
+version first runs.
+

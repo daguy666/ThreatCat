@@ -11,6 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 from lookup import TIError, lookup, parse_hash
 import behaviour
 import urlscan_scan
+import usage
+import vt_quota
 from sources import api_key as setting
 
 # 0.0.0.0 lets other devices on your network use it. There is no password.
@@ -55,6 +57,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": str(exc)})
 
     def do_POST(self) -> None:
+        if self.path in ("/api/drive-used?ok=1", "/api/drive-used?ok=0") and self._may_scan():
+            usage.record("Google Drive", self.path.endswith("1"))
+            return self._json(200, {})
         if self.path != "/api/scan" or not self._may_scan():
             return self._json(403, {"error": "Scanning only works on the PC that runs ThreatCat."})
         try:
@@ -103,6 +108,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"card": behaviour.fetch(digest, setting("VIRUSTOTAL_API_KEY"))})
             except TIError as exc:
                 return self._json(400, {"error": str(exc)})
+        if url.path == "/dashboard":
+            return self._send(200, "text/html; charset=utf-8", PAGE.with_name("dashboard.html").read_bytes())
+        if url.path == "/dashboard.js":
+            return self._send(200, "text/javascript; charset=utf-8", PAGE.with_name("dashboard.js").read_bytes())
+        if url.path == "/api/usage":
+            if self.headers.get("X-Threatcat") != "1":
+                return self._json(403, {"error": "forbidden"})
+            query = parse_qs(url.query)
+            span = query.get("range", ["24h"])[0]
+            try:
+                offset = int(query.get("tz", ["0"])[0])
+            except ValueError:
+                offset = 0
+            if span not in usage.RANGES:
+                return self._json(400, {"error": "unknown range"})
+            return self._json(200, {**usage.summary(span, offset), "virustotal": vt_quota.usage()})
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.
@@ -133,6 +154,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    usage.install()
     print(f"threatcat is running at http://{HOST}:{PORT}  (Ctrl+C to stop)")
     try:
         ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

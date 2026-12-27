@@ -30,6 +30,7 @@ import ti_otx  # noqa: E402  (also loads OTX_API_KEY from .env)
 from ti_common import TIError, clean, defang_indicator, http_get_json  # noqa: E402
 
 import actors  # noqa: E402
+import usage  # noqa: E402
 import vt_quota  # noqa: E402
 
 
@@ -445,10 +446,14 @@ def _malwarebytes(tool: str, args: dict[str, str]) -> dict[str, Any]:
     try:
         text = asyncio.run(asyncio.wait_for(_malwarebytes_call(tool, args), 25))
         # the reply is a JSON object followed by general advice text
-        return json.JSONDecoder().raw_decode(text.lstrip())[0]
+        reply = json.JSONDecoder().raw_decode(text.lstrip())[0]
+        usage.record("Malwarebytes", True)
+        return reply
     except TIError:
+        usage.record("Malwarebytes", False)
         raise
     except Exception as exc:
+        usage.record("Malwarebytes", False)
         raise TIError(f"could not get an answer from Malwarebytes ({type(exc).__name__})") from None
 
 

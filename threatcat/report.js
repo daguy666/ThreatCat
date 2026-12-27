@@ -193,6 +193,7 @@ const Report = (() => {
       `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "", html(d, when), `--${boundary}--`, ""].join("\r\n");
     const res = await fetch(UPLOAD, { method: "POST", body,
       headers: { Authorization: "Bearer " + access, "Content-Type": "multipart/related; boundary=" + boundary } });
+    fetch("/api/drive-used?ok=" + (res.ok ? 1 : 0), { method: "POST", headers: { "X-Threatcat": "1" } }); // for the dashboard
     if (res.status === 401) token = null;
     if (!res.ok) throw new Error(`Google Drive refused the upload (HTTP ${res.status}).`);
     return (await res.json()).webViewLink;
