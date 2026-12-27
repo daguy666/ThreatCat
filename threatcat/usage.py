@@ -1,4 +1,5 @@
-"""Count every call ThreatCat makes to an outside service, for the dashboard.
+"""Count every call ThreatCat makes to an outside service, for the dashboard, and leave a
+service alone for at least half an hour once it says its limit is reached.
 
 Only the time, the service and whether it worked are stored, never what was searched.
 Kept for 91 days in .cache/usage.db on this PC.
@@ -12,9 +13,15 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
 
 DB = Path(__file__).resolve().parent.parent / ".cache" / "usage.db"
 KEEP = 91 * 86400
+BACKOFF = 1800  # seconds to stay away after hitting a limit, at the very least
+# any of these reading 0 means the limit is used up
+REMAINING = ("X-RateLimit-Remaining", "X-Rate-Limit-Remaining", "RateLimit-Remaining",
+             "X-Requests-Remaining-Day", "X-Requests-Remaining-Month")
+_paused: dict[str, float] = {}  # also kept in the database, so a restart does not forget
 
 # the eight lines on the graph, in fixed colour order
 GROUPS = ["VirusTotal", "urlscan.io", "Shodan", "AlienVault OTX", "AbuseIPDB", "Pulsedive", "Malwarebytes", "Other"]
@@ -54,6 +61,7 @@ def _db() -> sqlite3.Connection:
             pass  # another thread added it first
     db.execute("CREATE INDEX IF NOT EXISTS calls_ts ON calls (ts)")
     db.execute("CREATE TABLE IF NOT EXISTS limits (api TEXT PRIMARY KEY, left INTEGER, cap INTEGER, ts REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS pauses (api TEXT PRIMARY KEY, until REAL)")
     return db
 
 
@@ -105,6 +113,38 @@ def record(api: str, ok: int, left: str | None = None, cap: str | None = None, r
         pass
 
 
+def _clock(moment: float) -> str:
+    return time.strftime("%I:%M %p", time.localtime(moment)).lstrip("0")
+
+
+def back_off(api: str, headers: Any = None) -> float:
+    """Leave a service alone for half an hour, or longer if it asks. Returns when that ends."""
+    headers = headers or {}
+    asked = str(headers.get("Retry-After") or headers.get("X-Rate-Limit-Reset-After") or "")
+    until = time.time() + max(BACKOFF, min(int(asked), 86400) if asked.isdigit() else 0)
+    _paused[api] = until
+    try:
+        with closing(_db()) as db, db:
+            db.execute("INSERT OR REPLACE INTO pauses VALUES (?, ?)", (api, until))
+    except (sqlite3.Error, OSError):
+        pass
+    return until
+
+
+def holding(api: str) -> str | None:
+    """Why a call to this service must not be sent right now, or None if it may be."""
+    until = _paused.get(api, 0.0)
+    try:
+        with closing(_db()) as db:
+            row = db.execute("SELECT until FROM pauses WHERE api = ?", (api,)).fetchone()
+        until = max(until, row[0] if row else 0.0)
+    except (sqlite3.Error, OSError):
+        pass
+    if until <= time.time():
+        return None
+    return f"Not sent: {api} said its limit was reached. ThreatCat will try again after {_clock(until)}."
+
+
 def _name(request: httpx.Request) -> str:
     host, path = request.url.host, request.url.path
     if host == "urlscan.io":
@@ -127,6 +167,11 @@ def _note(request: httpx.Request, response: httpx.Response | None, error: Except
                   else f"Could not connect ({type(error).__name__}).")
     elif not ok:
         reason = why_failed(response.status_code, headers)
+    if response is not None and (response.status_code == 429 or any(headers.get(h) == "0" for h in REMAINING)):
+        until = back_off(_name(request), headers)
+        response.extensions["backoff"] = True  # tells the retry loop not to try again
+        if reason:
+            reason += f" Pausing calls until {_clock(until)}."
     record(_name(request), ok,
            headers.get("X-RateLimit-Remaining") or headers.get("X-Requests-Remaining-Day"),
            headers.get("X-RateLimit-Limit"), reason)
@@ -137,6 +182,10 @@ def install() -> None:
     send = httpx.Client.send
 
     def counted(self, request, *args, **kwargs):
+        why = holding(_name(request))
+        if why:  # answer for the service without contacting it
+            record(_name(request), -1, reason=why)
+            return httpx.Response(429, request=request, extensions={"backoff": True})
         try:
             response = send(self, request, *args, **kwargs)
         except httpx.HTTPError as exc:
@@ -146,6 +195,18 @@ def install() -> None:
         return response
 
     httpx.Client.send = counted
+
+    # Malwarebytes goes through the MCP library, which uses httpx2. Only watch it for a limit reply;
+    # sources.py counts the call and checks holding() before making one.
+    send_async = httpx2.AsyncClient.send
+
+    async def watched(self, request, *args, **kwargs):
+        response = await send_async(self, request, *args, **kwargs)
+        if request.url.host == "scamguard.malwarebytes.com" and response.status_code == 429:
+            back_off("Malwarebytes", response.headers)
+        return response
+
+    httpx2.AsyncClient.send = watched
 
 
 def buckets(span: str, offset_minutes: int = 0) -> tuple[list[int], int]:

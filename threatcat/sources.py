@@ -395,6 +395,10 @@ def _virustotal_get(path: str, key: str) -> Any:
     hit = _vt_cache.get(path)
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
+    why = usage.holding("VirusTotal")  # before spend(), so a call that is not sent does not use up quota
+    if why:
+        usage.record("VirusTotal", -1, reason=why)
+        raise TIError(why)
     try:
         vt_quota.spend()
     except vt_quota.QuotaExceeded as exc:
@@ -521,6 +525,10 @@ async def _malwarebytes_call(tool: str, args: dict[str, str]) -> str:
 
 
 def _malwarebytes(tool: str, args: dict[str, str]) -> dict[str, Any]:
+    why = usage.holding("Malwarebytes")
+    if why:
+        usage.record("Malwarebytes", -1, reason=why)
+        raise TIError(why)
     try:
         text = asyncio.run(asyncio.wait_for(_malwarebytes_call(tool, args), 25))
         # the reply is a JSON object followed by general advice text

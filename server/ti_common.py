@@ -92,7 +92,7 @@ def http_get_json(
                 raise TIError(f"network error contacting {host}: {type(exc).__name__}") from None
             time.sleep(1.5 * (attempt + 1))
             continue
-        if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries:
+        if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries and not resp.extensions.get("backoff"):
             retry_after = resp.headers.get("Retry-After", "")
             delay = float(retry_after) if retry_after.isdigit() else 2.0 * (attempt + 1)
             time.sleep(min(delay, 30.0))

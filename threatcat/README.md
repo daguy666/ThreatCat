@@ -146,6 +146,7 @@ attribution: OTX reports are written by community members, and many groups share
 success of each call in `.cache/usage.db` for 91 days. Hover a failed call under **Latest calls** to see why;
 the reason comes from the status code and rate-limit headers, not from the service's message. Counting starts when this
 version first runs.
+When a service says its limit is reached, ThreatCat leaves it alone for at least 30 minutes.
 
 The dashboard also graphs submitted indicators by type, lists the most repeated ones (defanged, from
 `.cache/history.db`, kept 91 days) and marks a **spike**: 3 or more submissions in 24 hours that is also over
@@ -165,4 +166,5 @@ that browser; lookups are still recorded. To erase the list, delete that file.
 a relations graph and a list of what they share: addresses, domains, malware, actors, OTX reports and networks.
 Longer lists pause for VirusTotal's 4-a-minute limit; you can skip the wait. These are leads, not proof.
 **Test with 5 random from the feed** picks past indicators and runs them without counting them as new submissions.
+**Save investigation report to Google Drive** writes the summary, the graph, what connects them and what to do.
 \n

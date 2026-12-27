@@ -109,14 +109,74 @@ const Report = (() => {
     return out.join("");
   }
 
+  const banner = () => bar(para(span("Threat", "color:#ffffff") + span("Cat", `color:${BRAND.green}`), "font-size:30pt;font-weight:bold;margin:0") +
+    para("THREAT INTEL &nbsp;|&nbsp; OSINT &nbsp;|&nbsp; INVESTIGATION", `font-size:9pt;color:${BRAND.green};margin:0`), BRAND.dark, BRAND.green);
+  const page = out => `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body bgcolor="${BRAND.dark}" style="background-color:${BRAND.dark};font-family:Arial;font-size:10.5pt;color:${TEXT}">${out.join("")}</body></html>`;
+
+  // Several indicators at once: what each is, how they connect, and what to do.
+  // inv = { results, links: [[kind, what, [indicators]]], picture: {src, width, height} | null, legend: [[name, color]] }
+  function investigation(inv, when) {
+    const done = inv.results.filter(r => !r.error), failed = inv.results.filter(r => r.error);
+    const tally = light => done.filter(r => r.light === light).length;
+    const worst = ["red", "yellow", "green"].find(tally) || "grey";
+    const [fill, ink] = TONE[worst];
+    const word = light => light === "grey" ? "NO VERDICT" : light.toUpperCase();
+    const ties = r => r.things.filter(t => t.kind === "actor" || t.kind === "malware").slice(0, 5).map(t => t.name).join(", ");
+    const out = [banner(), para("&nbsp;", "font-size:6pt"),
+      table([[
+        cell(para(esc(word(worst)), "font-size:20pt;font-weight:bold;color:#030a09;text-align:center"), 120,
+          `background-color:${ink};border:1.5pt solid ${ink};vertical-align:middle`),
+        cell(para(`Investigation of ${done.length} indicator${done.length === 1 ? "" : "s"}`, `font-size:15pt;font-weight:bold;color:${ink}`) +
+          para(esc(`${tally("red")} red, ${tally("yellow")} yellow, ${tally("green")} green. ${inv.links.length} connection${inv.links.length === 1 ? "" : "s"} found.`)),
+          348, `background-color:${fill};border:1.5pt solid ${ink}`)]]),
+      para("&nbsp;"), facts([["Checked", when.toLocaleString()]]),
+      heading("At a glance"), table([columns(["Indicator", 150], ["Type", 45], ["Verdict", 55], ["Summary", 218]), ...done.map(r => {
+        const [bg, fg] = TONE[r.light] || TONE.grey;
+        return [cell(para(esc(r.safe), "font-weight:bold;font-size:9pt"), 150), cell(para(esc(r.kind), "font-size:9pt"), 45),
+          cell(para(esc(word(r.light)), `font-weight:bold;color:${fg};font-size:9pt`), 55, `background-color:${bg}`),
+          cell(para(esc(r.headline), "font-size:9pt") + (r.flagged.length ? small("Flagged by " + r.flagged.join(", ")) : "")
+            + ([r.country, r.network].some(Boolean) ? small([r.country, r.network].filter(Boolean).join(" · ")) : "")
+            + (ties(r) ? small("Tied to: " + ties(r)) : ""), 218)];
+      })])];
+    if (failed.length) out.push(small("Not looked up: " + failed.map(r => `${defang(r.query.split(/[?#]/)[0])} (${r.error})`).join("; ")));
+    out.push(heading("Relations graph"));
+    if (inv.picture) {
+      out.push(para(`<img src="${inv.picture.src}" width="${inv.picture.width}" height="${inv.picture.height}">`),
+        para(inv.legend.map(([name, color]) => span("●", `color:${color}`) + " " + esc(name)).join("&nbsp;&nbsp; "), "font-size:9pt"),
+        small("A ring shows the indicator's verdict. A line means a source connects the two; it is a lead, not proof."));
+    } else out.push(small("The picture could not be drawn; the connections are listed below."));
+    out.push(heading("What connects them"), inv.links.length
+      ? table([columns(["Link", 80], ["What they share", 190], ["Indicators", 198]), ...inv.links.map(([kind, what, who]) =>
+        [cell(para(esc(kind), "font-size:9pt"), 80), cell(para(esc(what), "font-weight:bold;font-size:9pt"), 190),
+          cell(who.map(w => para(esc(w), "font-size:9pt")).join(""), 198)])])
+      : small("No connections found between these. That does not prove they are unrelated."));
+
+    // advice for whatever was flagged, without repeating a step
+    const advice = new Map();
+    for (const r of done.filter(r => r.light === "red" || r.light === "yellow"))
+      for (const g of r.actions?.groups || []) {
+        if (!advice.has(g.when)) advice.set(g.when, new Set());
+        g.steps.forEach(step => advice.get(g.when).add(step));
+      }
+    if (advice.size) out.push(heading("What to do"), ...[...advice].map(([when_, steps]) =>
+      para(`<b>${esc(when_)}</b>`) + list([...steps].map(esc))));
+
+    out.push(`<hr style="page-break-before:always">`, heading("Details by indicator"), ...done.map(r => {
+      const [bg, fg] = TONE[r.light] || TONE.grey;
+      return para("&nbsp;", "font-size:6pt") + bar(`<h3 style="font-size:11pt;color:${fg};margin:0">${esc(r.safe)}</h3>`, bg, fg)
+        + (r.things.length ? table(r.things.map(t => [cell(para(esc(t.why === "is" ? "is" : t.why), `color:${BRAND.green};font-size:9pt`), 120,
+          `background-color:${BRAND.tint}`), cell(para(esc(t.name), "font-size:9pt"), 348)])) : small("No related items were reported."));
+    }));
+    out.push(`<hr>`, small("A match is evidence, not proof, and a clean result does not guarantee safety. Generated by ThreatCat."));
+    return page(out);
+  }
+
   function html(d, when) {
     const t = d.tldr, v = d.verdict;
     const headline = t.headline || (v.level === "none" && t.light === "yellow" ? "Not enough to tell" : v.title);
     const [fill, ink] = TONE[t.light] || TONE.grey;
     const out = [
-      bar(para(span("Threat", "color:#ffffff") + span("Cat", `color:${BRAND.green}`), "font-size:30pt;font-weight:bold;margin:0") +
-        para("THREAT INTEL &nbsp;|&nbsp; OSINT &nbsp;|&nbsp; INVESTIGATION", `font-size:9pt;color:${BRAND.green};margin:0`),
-        BRAND.dark, BRAND.green),
+      banner(),
       para("&nbsp;", "font-size:6pt"),
       table([[
         cell(para(esc(t.badge || t.light.toUpperCase()), "font-size:22pt;font-weight:bold;color:#030a09;text-align:center"), 120,
@@ -156,7 +216,7 @@ const Report = (() => {
     if (d.off.length) out.push(small("Not checked (no key): " + d.off.map(o => o.title).join(", ")));
     out.push(`<hr>`, small("A match is evidence, not proof, and a clean result does not guarantee safety. "
       + "Generated by ThreatCat."));
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body bgcolor="${BRAND.dark}" style="background-color:${BRAND.dark};font-family:Arial;font-size:10.5pt;color:${TEXT}">${out.join("")}</body></html>`;
+    return page(out);
   }
 
   // Loaded before the button is pressed: a sign-in window opened after a wait gets blocked.
@@ -187,12 +247,12 @@ const Report = (() => {
     }).requestAccessToken());
   }
 
-  async function upload(d, when, access) {
+  async function upload(name, content, access) {
     const boundary = "threatcat" + crypto.randomUUID();
-    const meta = { name: fileName(d, when),
+    const meta = { name,
       mimeType: "application/vnd.google-apps.document" }; // Drive converts the HTML to a Google Doc
     const body = [`--${boundary}`, "Content-Type: application/json; charset=UTF-8", "", JSON.stringify(meta),
-      `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "", html(d, when), `--${boundary}--`, ""].join("\r\n");
+      `--${boundary}`, "Content-Type: text/html; charset=UTF-8", "", content, `--${boundary}--`, ""].join("\r\n");
     const res = await fetch(UPLOAD, { method: "POST", body,
       headers: { Authorization: "Bearer " + access, "Content-Type": "multipart/related; boundary=" + boundary } });
     fetch(`/api/drive-used?ok=${res.ok ? 1 : 0}&status=${res.status}`, { method: "POST", headers: { "X-Threatcat": "1" } }); // for the dashboard
@@ -201,15 +261,13 @@ const Report = (() => {
     return (await res.json()).webViewLink;
   }
 
-  // The button and its status line, for one lookup.
-  function panel(d) {
-    const when = new Date();
-    const button = el("button", { type: "button", disabled: true }, "Save report to Google Drive");
-    const status = note("");
-    const box = el("section", null, el("h2", null, "Report"), button, status);
+  // The save button and its status line. build() is called after sign-in and returns { name, html }.
+  function control(label, build) {
+    const button = el("button", { type: "button", disabled: true }, label);
+    const status = el("p", { className: "dim" });
     if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
       status.textContent = "Saving to Drive only works in the browser on the PC that runs ThreatCat.";
-      return box;
+      return [button, status];
     }
     prepare().then(clientId => {
       if (!clientId) {
@@ -221,7 +279,9 @@ const Report = (() => {
         button.disabled = true;
         status.textContent = "Saving…";
         try {
-          const url = await upload(d, when, await signIn(clientId));
+          const access = await signIn(clientId); // first, while the click can still open Google's window
+          const { name, html: content } = await build();
+          const url = await upload(name, content, access);
           status.replaceChildren("Saved. ", el("a", { href: url, target: "_blank", rel: "noreferrer noopener" }, "Open in Google Drive"));
         } catch (error) {
           status.textContent = error.message;
@@ -229,8 +289,15 @@ const Report = (() => {
         button.disabled = false;
       });
     }).catch(() => { status.textContent = "Could not load Google sign-in. Check your connection."; });
-    return box;
+    return [button, status];
   }
 
-  return { panel, html };
+  // for one lookup
+  function panel(d) {
+    const when = new Date();
+    return el("section", null, el("h2", null, "Report"),
+      control("Save report to Google Drive", () => ({ name: fileName(d, when), html: html(d, when) })));
+  }
+
+  return { panel, html, control, investigation };
 })();

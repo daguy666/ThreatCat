@@ -69,7 +69,7 @@
   </header>
   <section>
     <h2>Indicators</h2>
-    <textarea id="input" spellcheck="false" aria-label="Indicators, one per line"
+    <textarea id="input" spellcheck="false" autocomplete="off" aria-label="Indicators, one per line"
       placeholder="Up to 10, comma-separated (CSV) or one per line with Shift+Enter: IPs, domains, links, emails, phone numbers, file hashes, threat actors, or an OTX pulse link. Press Enter to investigate."></textarea>
     <div class="row">
       <button class="primary" id="run" type="button">Investigate</button>
@@ -80,6 +80,7 @@
     </div>
   </section>
   <div id="results" hidden>
+    <section id="reportbox" hidden><h2>Report</h2><div id="report"></div></section>
     <section>
       <h2>At a glance</h2>
       <div class="scroll" id="glance"></div>
@@ -97,6 +98,7 @@
     </section>
   </div>
 </main>
+<script src="/report.js"></script>
 <script src="/investigation.js"></script>
 </body>
 </html>

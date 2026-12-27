@@ -121,6 +121,7 @@ function digest(d) {
     light: d.tldr.badge ? "grey" : d.tldr.light, badge: d.tldr.badge || d.tldr.light.toUpperCase(),
     headline: d.tldr.headline || d.verdict.title,
     flagged: d.tldr.rows.filter(r => r.light === "red").map(r => r.source),
+    actions: d.actions || null,
     country: facts.Country || "", network: facts.Network || facts.Organisation || "",
     things: [...things].map(([key, t]) => ({ key, ...t })),
   };
@@ -271,7 +272,8 @@ function glance() {
         el("td", null, el("button", { type: "button", onclick: () => open(r) }, "Full lookup"))))));
 }
 
-function connections() {
+// [kind, what is shared, the indicators that share it], most telling first
+function linkRows() {
   const { nodes, edges } = network();
   const rows = [];
   for (const n of nodes.values()) if (!n.indicator && n.users > 1) rows.push([KINDS[n.kind][0], n.name,
@@ -280,15 +282,67 @@ function connections() {
     rows.push(["Direct", `${nodes.get(e.a).name} ${e.why} ${nodes.get(e.b).name}`, [nodes.get(e.a).name, nodes.get(e.b).name]]);
   const order = ["Direct", "Threat actor", "Malware", "OTX report", "Domain", "IP address", "Network (weak link)"];
   rows.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || b[2].length - a[2].length);
+  return rows.map(([kind, what, who]) => [kind, what, [...new Set(who)]]);
+}
+
+function connections() {
+  const rows = linkRows();
   $("links").replaceChildren(rows.length ? el("table", null,
     el("tr", null, ["Link", "What they share", "Indicators"].map(h => el("th", null, h))),
     rows.map(([kind, what, who]) => el("tr", null, el("td", null, kind), el("td", { className: "what" }, what),
-      el("td", { className: "what" }, [...new Set(who)].map(w => el("div", null, w))))))
+      el("td", { className: "what" }, who.map(w => el("div", null, w))))))
     : el("p", { className: "dim" }, "No connections found between these. That does not prove they are unrelated."));
+}
+
+// the graph as it is on screen, turned into an image for the report
+async function picture() {
+  const shown = document.querySelector("#graph svg");
+  if (!shown) return null;
+  let [, , W, H] = shown.getAttribute("viewBox").split(" ").map(Number);
+  const copy = shown.cloneNode(true);
+  copy.querySelectorAll(".faded").forEach(n => n.classList.remove("faded"));
+  const size = Math.round(11 * Math.max(1, W / 624)); // the page shrinks the picture; keep the labels readable
+  const placed = [];
+  for (const text of copy.querySelectorAll("text")) { // move a label down until it is clear of the others
+    const [, x, y] = text.parentNode.getAttribute("transform").match(/\(([^,]+),([^)]+)\)/).map(Number);
+    const width = text.textContent.length * size * .56, anchor = text.getAttribute("text-anchor");
+    const left = x - (anchor === "start" ? 0 : anchor === "end" ? width : width / 2);
+    let drop = Number(text.getAttribute("y"));
+    while (placed.some(p => left < p.right && left + width > p.left && Math.abs(y + drop - p.y) < size)) drop += size;
+    text.setAttribute("y", drop);
+    placed.push({ left, right: left + width, y: y + drop });
+    H = Math.max(H, Math.ceil(y + drop + 8));
+  }
+  copy.setAttribute("viewBox", `0 0 ${W} ${H}`); copy.setAttribute("width", W); copy.setAttribute("height", H);
+  const style = svg("style", {}); // the page's stylesheet does not travel with the drawing
+  style.textContent = `text{fill:#e6e8e7;font:${size}px Consolas,monospace;paint-order:stroke;stroke:#04100c;stroke-width:3px}`;
+  copy.prepend(style, svg("rect", { width: W, height: H, fill: "#04100c" }));
+  const image = new Image();
+  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+  await image.decode();
+  const canvas = el("canvas", { width: W * 2, height: H * 2 }); // twice the size, so it stays sharp
+  canvas.getContext("2d").drawImage(image, 0, 0, W * 2, H * 2);
+  const width = Math.min(624, W);
+  return { src: canvas.toDataURL("image/png"), width, height: Math.round(H * width / W) };
+}
+
+async function reportData() {
+  const seen = new Set(visible().nodes.map(n => n.indicator ? (KINDS[n.kind] ? n.kind : "other") : n.kind));
+  return { results, links: linkRows(), picture: await picture().catch(() => null),
+    legend: Object.entries(KINDS).filter(([k]) => seen.has(k)).map(([, v]) => v) };
+}
+
+function reportButton() {
+  $("report").replaceChildren(...Report.control("Save investigation report to Google Drive", async () => {
+    const when = new Date(), count = results.filter(r => !r.error).length;
+    return { name: `ThreatCat investigation - ${count} indicators - ${when.toISOString().slice(0, 10)}`,
+      html: Report.investigation(await reportData(), when) };
+  }));
 }
 
 function show() {
   $("results").hidden = !results.length;
+  $("reportbox").hidden = $("run").disabled || !results.some(r => !r.error); // only once a run has finished
   if (!results.length) return;
   const seen = new Set(visible().nodes.filter(n => !n.indicator).map(n => n.kind));
   $("legend").replaceChildren(
@@ -326,6 +380,8 @@ async function run(fromFeed) {
   }
   $("status").textContent = [`Done: ${list.length} looked up.`, ...notes, found.length > MAX ? `Only the first ${MAX} were used.` : ""].join(" ");
   $("run").disabled = $("random").disabled = false;
+  reportButton();
+  show();
   try { sessionStorage.setItem("investigation", JSON.stringify({ input: $("input").value, results })); } catch { /* not kept */ }
 }
 
@@ -369,8 +425,14 @@ $("clear").addEventListener("click", () => {
 $("everything").addEventListener("change", graph);
 addEventListener("resize", () => results.length && graph());
 
-// coming back from a full lookup keeps the investigation
+// Clicking into this page (or reloading it) starts empty. Only the browser's Back button, such as after
+// "Full lookup", brings the last investigation back.
 try {
-  const saved = JSON.parse(sessionStorage.getItem("investigation"));
-  if (saved) { $("input").value = saved.input; results = saved.results; show(); }
+  if (performance.getEntriesByType("navigation")[0]?.type === "back_forward") {
+    const saved = JSON.parse(sessionStorage.getItem("investigation"));
+    if (saved) { $("input").value = saved.input; results = saved.results; reportButton(); show(); }
+  } else {
+    sessionStorage.removeItem("investigation");
+    $("input").value = "";
+  }
 } catch { /* start fresh */ }
