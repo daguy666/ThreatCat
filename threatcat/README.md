@@ -111,5 +111,13 @@ One-time setup, to get a client ID (a public identifier, not a password):
 automatically, put this in `.git/hooks/pre-push`:
 
     #!/bin/sh
-    exec .venv/Scripts/python.exe -I tools/check_secrets.py
+    set -e
+    .venv/Scripts/python.exe -I tools/check_secrets.py
+    .venv/Scripts/python.exe -I tests/test_urlscan_private.py
+
+## urlscan.io: nothing is published
+
+ThreatCat only searches existing urlscan.io scans; it never submits one. A public scan would show the page,
+and anything sensitive on it, to everyone. Any scan feature added later must use private visibility.
+`tests/test_urlscan_private.py` fails if scan submission appears in the code.
 
