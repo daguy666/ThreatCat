@@ -198,6 +198,9 @@ function spikeAlert(list) {
     more || null)]));
 }
 
+const REPEATS_SHOWN = 5;
+let allRepeats = false;
+
 // indicators arrive already defanged and are only ever shown as text
 function submissions() {
   const subs = data.submissions;
@@ -205,19 +208,25 @@ function submissions() {
   chart("subchart", subs, hiddenTypes, "submissions");
   $("subcount").textContent = `${subs.total} submitted, ${subs.unique} different, in ${RANGES.find(r => r[0] === span)[1]}`;
   spikeAlert(subs.spikes);
-  const rows = subs.top.filter(r => !hiddenTypes.has(r.kind));
+  const rows = subs.top.filter(r => r.count > 1 && !hiddenTypes.has(r.kind));
+  const toggle = rows.length > REPEATS_SHOWN && el("button", { type: "button", ariaExpanded: String(allRepeats), onclick: () => {
+    allRepeats = !allRepeats;
+    submissions();
+    $("repeats").querySelector("button").focus();
+  } }, allRepeats ? "Show fewer" : `Show all ${rows.length}`);
   const verdict = light => { // just the circle; the word is there on hover and for screen readers
     const dot = el("span", { className: "v " + light, title: light.toUpperCase(), role: "img" }, el("i", null));
     dot.setAttribute("aria-label", light.toUpperCase());
     return dot;
   };
-  $("repeats").replaceChildren(!rows.length ? el("p", { className: "dim" }, "Nothing submitted in this range.") : el("table", null,
+  $("repeats").replaceChildren(!rows.length ? el("p", { className: "dim" }, "Nothing was submitted more than once in this range.") : el("table", null,
     el("tr", null, el("th", null, "Indicator"), el("th", null, "Type"), el("th", { className: "n" }, "Times"),
       el("th", { className: "wideonly" }, "Trend"), el("th", null, "Verdict"), el("th", { className: "n wideonly" }, "Last")),
-    rows.map(r => el("tr", { className: r.spike ? "hot" : "" },
+    (allRepeats ? rows : rows.slice(0, REPEATS_SHOWN)).map(r => el("tr", { className: r.spike ? "hot" : "" },
       el("td", { className: "what" }, r.spike ? el("b", { className: "fail" }, "▲ ") : null, r.indicator),
       el("td", null, r.kind), el("td", { className: "n" }, r.count), el("td", { className: "wideonly" }, spark(r.spark)),
       el("td", null, verdict(r.light)), el("td", { className: "n wideonly" }, new Date(r.last * 1000).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))))));
+  if (toggle) $("repeats").append(toggle);
 }
 
 function draw() { board(); legend("legend", data, hidden); tiles(); chart("chart", data, hidden, "calls"); submissions(); table(); meters(); feed(); }

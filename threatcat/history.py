@@ -110,8 +110,8 @@ def pulses() -> list[dict[str, Any]]:
     return [dict(zip(("id", "ts", "name", "total"), row)) for row in rows]
 
 
-def activity(starts: list[int], width: int, limit: int = 15) -> dict[str, Any]:
-    """Submissions per bar and type, the most repeated indicators, and any sudden spikes."""
+def activity(starts: list[int], width: int, limit: int = 200) -> dict[str, Any]:
+    """Submissions per bar and type, the most repeated indicators (up to limit), and any sudden spikes."""
     now, count = time.time(), len(starts)
     series = {t: [0] * count for t in TYPES}
     seen: dict[str, dict[str, Any]] = {}
