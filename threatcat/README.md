@@ -78,6 +78,38 @@ Whatever you search is sent to the sources above. Do not look up anything you ar
 Type a name or alias, such as `APT29`, `Cozy Bear` or `Scattered Spider`. ThreatCat shows the MITRE ATT&CK
 profile (aliases, malware, techniques by tactic) and recent OTX reports that mention the actor.
 
+Before searching, the name is checked against ATT&CK and the
+[MISP threat actor list](https://github.com/MISP/misp-galaxy). If it is in neither, no source is queried:
+you get close matches and a "Search anyway" button. The MISP names (about a 1.5 MB download) are kept in
+`.cache/misp-actor-names.json`; delete it to refresh them.
+
 The first actor search downloads ATT&CK Enterprise (about 55 MB, from
 github.com/mitre-attack/attack-stix-data) and keeps a small index in `.cache/attack-actors.json`.
 Delete that file to fetch a newer release.
+
+## Save a report to Google Drive
+
+Each result has a **Save report to Google Drive** button. It creates a Google Doc in the Drive of whoever signs
+in. ThreatCat asks only for access to files it creates (`drive.file`). There is no client secret, and the sign-in
+token is never sent to the ThreatCat server or written to disk. It works only in a browser on the PC running
+ThreatCat, because Google does not accept sign-in from a network address such as `192.168.x.x`.
+
+One-time setup, to get a client ID (a public identifier, not a password):
+
+1. At https://console.cloud.google.com create a project.
+2. Under **APIs & Services > Library**, enable **Google Drive API**.
+3. Open **Google Auth Platform**, fill in the app name and your email, choose **External**, and under
+   **Audience** add your Google account as a test user.
+4. Under **Clients > Create client**, choose **Web application** and add both
+   `http://127.0.0.1:8765` and `http://localhost:8765` as **Authorized JavaScript origins**.
+5. Add the line `GOOGLE_CLIENT_ID=your-id.apps.googleusercontent.com` to `.env`, then restart ThreatCat.
+   Do not copy the client secret or download the client JSON; ThreatCat does not use them.
+
+## Before pushing to GitHub
+
+`python tools/check_secrets.py` checks every commit for your keys, `.env` and credential files. To run it
+automatically, put this in `.git/hooks/pre-push`:
+
+    #!/bin/sh
+    exec .venv/Scripts/python.exe -I tools/check_secrets.py
+

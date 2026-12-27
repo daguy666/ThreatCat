@@ -110,6 +110,7 @@
   </div>
   <p class="dim">Checking sources…</p>
 </template>
+<script src="/report.js"></script>
 <script>
 // Everything from the feeds is untrusted, so it is only ever inserted as text.
 function el(tag, attrs, ...kids) {
@@ -143,7 +144,20 @@ function sourceCard(c) {
     footer(c.footer));
 }
 
+// Shown instead of results when a name is not recognised. Nothing has been searched yet.
+function spelling(d) {
+  const pick = (label, name, asTyped) => el("button", { type: "button", onclick: () => {
+    document.getElementById("q").value = name;
+    search(asTyped);
+  } }, label);
+  return [card("Check the spelling",
+    el("p", null, "\u201c" + d.value + "\u201d is not a name ThreatCat knows. No sources have been searched."),
+    d.suggestions.length ? [note("Did you mean:"), el("p", { className: "tally" }, d.suggestions.map(s => pick(s, s, false)))] : null,
+    el("p", { className: "tally" }, pick("Search \u201c" + d.value + "\u201d anyway", d.value, true)))];
+}
+
 function render(d) {
+  if (d.kind === "spelling") return spelling(d);
   const v = d.verdict;
   const t = d.tldr, dot = light => el("span", { className: "dot " + light });
   const headline = t.headline || (v.level === "none" && t.light === "yellow" ? "Not enough to tell" : v.title);
@@ -157,6 +171,7 @@ function render(d) {
       el("span", null, dot(l), count(l) + " " + (l === "grey" ? "no answer" : l)))) : null,
     el("ul", { className: "rows" }, t.rows.map(r =>
       el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
+  out.push(Report.panel(d));
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),
     d.actions.groups.map(g => [el("h3", null, g.when), el("ul", null, g.steps.map(s => el("li", null, s)))])));
@@ -169,12 +184,13 @@ function render(d) {
 }
 
 const form = document.getElementById("form"), out = document.getElementById("out"), go = document.getElementById("go");
-form.addEventListener("submit", async event => {
-  event.preventDefault();
+async function search(asTyped) {
+  if (go.disabled) return;
   go.disabled = true;
   out.replaceChildren(document.getElementById("loading").content.cloneNode(true));
   try {
-    const res = await fetch("/api/lookup?q=" + encodeURIComponent(document.getElementById("q").value),
+    const res = await fetch("/api/lookup?q=" + encodeURIComponent(document.getElementById("q").value) +
+      (asTyped ? "&as_typed=1" : ""),
       { headers: { "X-Threatcat": "1" } });
     const data = await res.json();
     out.replaceChildren(...(res.ok ? render(data) : [el("p", { className: "error" }, data.error)]));
@@ -183,6 +199,10 @@ form.addEventListener("submit", async event => {
   } finally {
     go.disabled = false;
   }
+}
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  search(false);
 });
 </script>
 <script>

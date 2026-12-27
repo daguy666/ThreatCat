@@ -50,13 +50,21 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/favicon.ico", "/icon.png"):
             name, ctype = ("threatcat.ico", "image/x-icon") if url.path.endswith("ico") else ("icon.png", "image/png")
             return self._send(200, ctype, PAGE.with_name(name).read_bytes())
+        if url.path == "/report.js":
+            return self._send(200, "text/javascript; charset=utf-8", PAGE.with_name("report.js").read_bytes())
+        if url.path == "/api/config":
+            if self.headers.get("X-Threatcat") != "1":
+                return self._json(403, {"error": "forbidden"})
+            # a client ID only names the app to Google; it is not a secret
+            return self._json(200, {"google_client_id": setting("GOOGLE_CLIENT_ID")})
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.
             if self.headers.get("X-Threatcat") != "1":
                 return self._json(403, {"error": "forbidden"})
+            query = parse_qs(url.query)
             try:
-                return self._json(200, lookup(parse_qs(url.query).get("q", [""])[0][:2000]))
+                return self._json(200, lookup(query.get("q", [""])[0][:2000], "as_typed" in query))
             except TIError as exc:
                 return self._json(400, {"error": str(exc)})
         self._send(404, "text/plain", b"not found")
@@ -73,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.end_headers()
         self.wfile.write(body)
 

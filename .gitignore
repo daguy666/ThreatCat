@@ -231,3 +231,8 @@ reports/
 __pycache__/
 *.tmp
 .claude/settings.local.json
+client_secret*.json
+credentials*.json
+token*.json
+*.pem
+*.key

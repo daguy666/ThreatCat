@@ -185,11 +185,18 @@ def tldr(summary: dict[str, str], cards: list[dict[str, Any]], threat: list[bool
     return {"light": light, "rows": rows}
 
 
-def lookup(text: str) -> dict[str, Any]:
+def lookup(text: str, as_typed: bool = False) -> dict[str, Any]:
     digest = parse_hash(text)
     email = "" if digest else parse_email(text)
     url = "" if digest or email else parse_url(text)
     actor = "" if digest or email or url else parse_actor(text)
+    if actor and not as_typed:
+        # Check the spelling before asking any source: a typo can take a long time to time out.
+        try:
+            if not actors.known(actor):
+                return {"kind": "spelling", "value": actor, "suggestions": actors.suggest(actor)}
+        except TIError:
+            pass  # no name list to check against, so search anyway
     if actor:
         try:  # search everywhere by ATT&CK's name, so an alias finds the same reports
             actor = (actors.find(actor) or {"name": actor})["name"]
