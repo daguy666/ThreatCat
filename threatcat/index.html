@@ -91,6 +91,7 @@
   ul.tree ul.tree { margin:0 0 0 8px; padding-left:14px; border-left:1px solid var(--accent); }
   ul.tree li { margin:3px 0; }
   ul.tree code { display:block; padding:3px 8px; background:var(--cell); border-radius:5px; overflow-wrap:anywhere; }
+  h2.quiet { margin:28px 0 10px; }
 </style>
 </head>
 <body>
@@ -239,7 +240,8 @@ function render(d) {
     t.rows.length ? el("p", { className: "tally" }, ["red", "yellow", "green", "grey"].map(l =>
       el("span", null, dot(l), count(l) + " " + (l === "grey" ? "no answer" : l)))) : null,
     el("ul", { className: "rows" }, t.rows.map(r =>
-      el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))))];
+      el("li", null, dot(r.light), el("b", null, r.source), " " + r.why))),
+    d.cards.some(c => c.empty) ? note("No results from: " + d.cards.filter(c => c.empty).map(c => c.title).join(", ")) : null)];
   if (["url", "domain", "ip"].includes(d.kind)) out.push(Scan.panel(d));
   if (d.related) out.push(relatedCard(d.related));
   if (d.kind === "hash") out.push(chainPanel(d));
@@ -247,8 +249,11 @@ function render(d) {
   if (d.actions) out.push(card("What to do",
     note(d.actions.lead),
     d.actions.groups.map(g => [el("h3", null, g.when), el("ul", null, g.steps.map(s => el("li", null, s)))])));
-  out.push(...d.cards.map(sourceCard));
+  out.push(...d.cards.filter(c => !c.empty).map(sourceCard));
   if (d.ips.length && d.host !== d.ips[0] || d.kind === "domain") out.push(card("DNS", d.ips.length ? chips(d.ips) : note("Does not resolve to a public address.")));
+  // sources with nothing to say go last, so what was found reads first
+  const empty = d.cards.filter(c => c.empty);
+  if (empty.length) out.push(el("h2", { className: "quiet" }, "No results from these sources"), ...empty.map(sourceCard));
   if (d.off.length) out.push(card("Sources that are off",
     note("Add the key to your .env file to turn a source on."),
     chips(d.off.map(o => o.title + ": " + o.key_name))));

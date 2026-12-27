@@ -159,6 +159,28 @@ def verdict(cards: list[dict[str, Any]], failed_threat: list[str]) -> dict[str, 
             "detail": "Nothing in the sources checked. This does not mean it is safe."}
 
 
+# facts that only count what was found; zero means the source had nothing
+COUNTS = {"Reports": "0 reports", "Reports (90 days)": "0 reports in 90 days", "Public scans": "0 public scans",
+          "Names seen": "0 certificate names", "Search matches": "0 reports"}
+NOT_DATA = {"API use", "Requests left", "Address", "Listed below", "Newest shown"}
+
+
+def zero_count(card: dict[str, Any]) -> str:
+    """'0 reports' and the like, or '' if the source did not answer with a count of zero."""
+    return next((COUNTS[k] for k, v in card.get("facts", []) if k in COUNTS and v == "0"), "")
+
+
+def is_empty(card: dict[str, Any]) -> bool:
+    """True if there is nothing to read: it failed, or found nothing."""
+    if not card["ok"]:
+        return True
+    if card["flag"] or card["items"] or card["chips"]:
+        return False
+    if zero_count(card):
+        return True
+    return all(k in NOT_DATA or v == "unknown" for k, v in card["facts"])
+
+
 def tldr(summary: dict[str, str], cards: list[dict[str, Any]], threat: list[bool]) -> dict[str, Any]:
     """One traffic light overall and one per source that judges threats."""
     rows = []
@@ -171,7 +193,7 @@ def tldr(summary: dict[str, str], cards: list[dict[str, Any]], threat: list[bool
         elif not card["ok"]:
             light, why = "grey", "Could not check"
         elif card.get("clean"):
-            light, why = "green", "Nothing found"
+            light, why = "green", zero_count(card) or "Nothing found"
         else:
             light, why = "grey", "No verdict"
         rows.append({"light": light, "source": card["title"], "why": why})
@@ -179,7 +201,9 @@ def tldr(summary: dict[str, str], cards: list[dict[str, Any]], threat: list[bool
     level = summary["level"]
     if level == "bad":
         light = "red"
-    elif level == "good" or (level == "none" and any(r["light"] == "green" for r in rows)):
+    # "no reports" only means something if most sources could actually judge it
+    elif level == "good" or (level == "none" and sum(r["light"] == "green" for r in rows)
+                             > sum(r["light"] == "grey" for r in rows)):
         light = "green"
     else:  # a warning, a source that failed, or nobody had an opinion
         light = "yellow"
@@ -238,6 +262,8 @@ def lookup(text: str, as_typed: bool = False) -> dict[str, Any]:
         for (_, target_kind, _, _), card in zip(active, cards):
             if target_kind != "url" and card["ok"] and card["flag"] and card["flag"]["level"] == "good":
                 card["flag"] = None
+    for card in cards:
+        card["empty"] = is_empty(card)
     failed = [a[0].title for a, c in zip(active, cards) if a[0].threat and not c["ok"]]
     summary = verdict(cards, failed)
     if kind == "actor":
