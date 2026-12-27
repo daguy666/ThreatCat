@@ -31,7 +31,7 @@
   .tldr { border:2px solid var(--light); }
   .head { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
   .head strong { font-size:19px; }
-  .badge { padding:4px 12px; border-radius:6px; background:var(--light); color:#04120a; font-weight:800; }
+  .badge { flex:none; width:22px; height:22px; border-radius:50%; background:var(--light); box-shadow:0 0 10px var(--light); }
   .tally { display:flex; flex-wrap:wrap; gap:16px; margin:12px 0 8px; }
   .dot { display:inline-block; width:11px; height:11px; margin-right:7px; border-radius:50%; background:var(--light); }
   .rows { list-style:none; padding:0; }
@@ -121,13 +121,13 @@
   @keyframes pulse { 50% { opacity:.25; } }
   @media (prefers-reduced-motion:reduce) { .pulse { animation:none; } }
   .rows { max-height:320px; overflow:auto; font:12px var(--mono); }
-  .rows > div { display:grid; grid-template-columns:78px 58px minmax(0,1fr) 86px; gap:10px; align-items:center;
+  .rows > div { display:grid; grid-template-columns:78px 58px minmax(0,1fr) 14px; gap:10px; align-items:center;
                 padding:6px 2px; border-bottom:1px solid rgba(39,71,47,.6); }
   .rows .what { overflow-wrap:anywhere; }
   .rows .v { display:flex; align-items:center; gap:6px; font-weight:700; }
   .rows .v i { width:9px; height:9px; border-radius:50%; background:#6b7773; }
   .rows .v.red i { background:var(--bad); } .rows .v.yellow i { background:var(--warn); } .rows .v.green i { background:var(--good); }
-  @media (max-width:600px) { .rows > div { grid-template-columns:58px minmax(0,1fr) 80px; } .rows .when { display:none; } }
+  @media (max-width:600px) { .rows > div { grid-template-columns:58px minmax(0,1fr) 14px; } .rows .when { display:none; } }
   .blurb { margin:0 0 10px; padding:10px 12px; border-left:3px solid var(--accent); border-radius:4px; background:var(--cell);
            line-height:1.55; overflow-wrap:anywhere; }
   .blurb b { color:var(--accent); font-family:var(--mono); }
@@ -305,7 +305,8 @@ function render(d) {
   const count = light => t.rows.filter(r => r.light === light).length;
   const out = [el("section", { className: "tldr " + t.light },
     el("h2", null, "TL;DR"),
-    el("div", { className: "head" }, el("span", { className: "badge " + t.light }, t.badge || t.light.toUpperCase()),
+    el("div", { className: "head" }, el("span", { className: "badge " + t.light, role: "img",
+      title: t.badge || t.light.toUpperCase(), ariaLabel: t.badge || t.light.toUpperCase() }),
       el("strong", null, headline)),
     note(t.detail || v.detail), el("p", { className: "mono" }, d.value.replaceAll(".", "[.]")),
     t.rows.length ? el("p", { className: "tally" }, ["red", "yellow", "green", "grey"].map(l =>
@@ -385,7 +386,7 @@ async function loadFeed() {
       el("span", { className: "when dim" }, when(r.ts)),
       el("span", { className: "dim" }, r.kind),
       el("span", { className: "what" }, r.indicator),
-      el("span", { className: "v " + r.light, title: r.verdict }, el("i", null), r.badge)))
+      el("span", { className: "v " + r.light, role: "img", title: `${r.badge}: ${r.verdict}`, ariaLabel: `${r.badge}: ${r.verdict}` }, el("i", null))))
       : [el("p", { className: "dim" }, "Nothing submitted yet.")]));
   } catch { /* the server is restarting; try again on the next round */ }
 }

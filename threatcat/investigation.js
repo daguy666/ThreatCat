@@ -264,7 +264,7 @@ function glance() {
     results.map(r => r.error
       ? el("tr", null, el("td", { className: "what" }, defang(r.query)), el("td", { colSpan: 6, className: "dim" }, "Not looked up: " + r.error))
       : el("tr", null, el("td", { className: "what" }, r.safe), el("td", null, r.kind),
-        el("td", null, el("span", { className: "v " + r.light }, el("i", null), r.badge)),
+        el("td", null, el("span", { className: "v " + r.light, role: "img", title: r.badge, ariaLabel: r.badge }, el("i", null))),
         el("td", null, r.headline, r.flagged.length ? el("div", { className: "dim" }, "Flagged by " + r.flagged.join(", ")) : null),
         el("td", null, [r.country, r.network].filter(Boolean).join(" · ") || "—"),
         el("td", null, r.things.filter(t => (t.kind === "actor" || t.kind === "malware") && t.name.toLowerCase() !== r.value).slice(0, 5).map(t => el("div", null, t.name))),
