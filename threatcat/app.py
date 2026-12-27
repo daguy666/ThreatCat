@@ -150,6 +150,7 @@ class Handler(BaseHTTPRequestHandler):
             if span not in usage.RANGES:
                 return self._json(400, {"error": "unknown range"})
             return self._json(200, {**usage.summary(span, offset), "virustotal": vt_quota.usage(),
+                                    "integrations": usage.status(setting, {"VirusTotal": vt_quota.used_up()}),
                                     "submissions": history.activity(*usage.buckets(span, offset))})
         if url.path == "/api/version":
             return self._json(200, {"page": page_version(), "restart": needs_restart()})

@@ -10,7 +10,7 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 import httpx2
@@ -37,6 +37,24 @@ HOSTS = {
     "rdap.org": "Registration (RDAP)",
     "raw.githubusercontent.com": "Actor data (GitHub)",
 }
+# For the status board: the name shown, the logged calls that count towards it, and the
+# .env setting it cannot work without
+INTEGRATIONS = [
+    ("VirusTotal", ["VirusTotal"], "VIRUSTOTAL_API_KEY"),
+    ("AlienVault OTX", ["AlienVault OTX"], "OTX_API_KEY"),
+    ("AbuseIPDB", ["AbuseIPDB"], "ABUSEIPDB_API_KEY"),
+    ("Pulsedive", ["Pulsedive"], "PULSEDIVE_API_KEY"),
+    ("Malwarebytes", ["Malwarebytes"], ""),
+    ("Shodan InternetDB", ["Shodan InternetDB"], ""),
+    ("Shodan host", ["Shodan host"], "SHODAN_API_KEY"),
+    ("Shodan CVE database", ["Shodan CVE database"], ""),
+    ("urlscan.io search", ["urlscan.io search"], ""),
+    ("urlscan.io private scan", ["urlscan.io private scan", "urlscan.io results"], "URLSCAN_API_KEY"),
+    ("Certificates (crt.sh)", ["Certificates (crt.sh)"], ""),
+    ("Registration (RDAP)", ["Registration (RDAP)"], ""),
+    ("Actor data (GitHub)", ["Actor data (GitHub)"], ""),
+    ("Google Drive", ["Google Drive"], "GOOGLE_CLIENT_ID"),
+]
 # (window in seconds, bar width in seconds)
 RANGES = {"1h": (3600, 60), "12h": (43200, 900), "24h": (86400, 1800),
           "7d": (7 * 86400, 10800), "30d": (30 * 86400, 86400), "90d": (90 * 86400, 86400)}
@@ -207,6 +225,30 @@ def install() -> None:
         return response
 
     httpx2.AsyncClient.send = watched
+
+
+def status(has: Callable[[str], Any], held: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """How each integration is doing, judged by the last call that was actually sent.
+
+    has(name) says whether a setting is filled in; its value never leaves the server."""
+    rows = []
+    with closing(_db()) as db:
+        for name, apis, needs in INTEGRATIONS:
+            last = db.execute(f"SELECT ts, ok, reason FROM calls WHERE api IN ({','.join('?' * len(apis))}) "
+                              "AND ok >= 0 ORDER BY ts DESC LIMIT 1", apis).fetchone()
+            paused = (held or {}).get(name) or next((why for api in apis if (why := holding(api))), "")
+            if needs and not has(needs):
+                state, why = "off", f"Not set up: {needs} is not in .env."
+            elif paused:
+                state, why = "paused", paused
+            elif not last:
+                state, why = "idle", "No calls to it have been logged yet."
+            elif last[1]:
+                state, why = "good", ""
+            else:
+                state, why = "failed", last[2] or "No reason was saved: this happened before reasons were recorded."
+            rows.append({"name": name, "state": state, "why": why, "ts": last[0] if last else None})
+    return rows
 
 
 def buckets(span: str, offset_minutes: int = 0) -> tuple[list[int], int]:

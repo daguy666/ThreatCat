@@ -144,6 +144,31 @@ function feed() {
   }));
 }
 
+const STATES = { good: "GOOD", failed: "FAILED", paused: "PAUSED", off: "NOT SET UP", idle: "NOT USED YET" };
+
+// every integration and how its last call went, whatever time range is chosen
+function board() {
+  const rows = data.integrations || [];
+  $("tally").replaceChildren(...Object.entries(STATES).map(([state, word]) => {
+    const n = rows.filter(r => r.state === state).length;
+    return n ? el("span", { className: state, style: "color:var(--tone)" }, `${n} ${word}`) : null;
+  }).filter(Boolean));
+  $("board").replaceChildren(...rows.map(r => {
+    const when = r.ts ? new Date(r.ts * 1000) : null;
+    const time = !when ? "—" : when.toDateString() === new Date().toDateString() ? clockTime(r.ts)
+      : when.toLocaleDateString([], { month: "numeric", day: "numeric" });
+    const row = el("li", { className: r.state }, el("span", { className: "led" }), el("span", null, r.name),
+      el("span", { className: "lead" }), el("b", null, STATES[r.state]), el("time", null, time));
+    if (r.why) { // hover, tap or tab to it to see why
+      row.classList.add("why");
+      row.tabIndex = 0;
+      row.dataset.why = r.why;
+      row.setAttribute("aria-label", `${r.name}: ${STATES[r.state]}. ${r.why}`);
+    }
+    return row;
+  }));
+}
+
 // a tiny column trend for one indicator
 function spark(values) {
   const W = 120, H = 22, max = Math.max(...values, 1), step = W / values.length;
@@ -179,7 +204,7 @@ function submissions() {
       el("td", null, verdict(r.light)), el("td", { className: "n wideonly" }, new Date(r.last * 1000).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))))));
 }
 
-function draw() { legend("legend", data, hidden); tiles(); chart("chart", data, hidden, "calls"); submissions(); table(); meters(); feed(); }
+function draw() { board(); legend("legend", data, hidden); tiles(); chart("chart", data, hidden, "calls"); submissions(); table(); meters(); feed(); }
 
 async function refresh() {
   try {

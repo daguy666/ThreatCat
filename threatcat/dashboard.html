@@ -69,12 +69,25 @@
   .feed li span:last-child { margin-left:auto; }
   .dim { color:var(--dim); }
   .ok { color:var(--accent); } .fail { color:var(--bad); } .held { color:var(--warn); }
-  .feed li.why { position:relative; cursor:help; }
-  .feed li.why:hover::after, .feed li.why:focus::after { content:attr(data-why); position:absolute; right:0; bottom:calc(100% + 4px);
+  .why { position:relative; cursor:help; }
+  .why:hover::after, .why:focus::after { content:attr(data-why); position:absolute; right:0; bottom:calc(100% + 4px);
     z-index:5; width:max-content; max-width:min(280px, 100%); padding:8px 11px; line-height:1.45; background:#071210;
     border:1px solid var(--bad); border-radius:10px; box-shadow:0 4px 16px rgba(0,0,0,.6); pointer-events:none; }
+  /* the status board */
+  .tally { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0 0 10px; font:700 13px var(--mono); }
+  .board { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr)); gap:8px; list-style:none; margin:0; padding:0; }
+  .board li { display:flex; align-items:center; gap:10px; padding:9px 12px; font:600 12px var(--mono); background:#04100c;
+              border:1px solid var(--line); border-left:3px solid var(--tone); border-radius:6px; }
+  .board .led { flex:none; width:9px; height:9px; border-radius:50%; background:var(--tone); box-shadow:0 0 8px 1px var(--tone); }
+  .board .lead { flex:1; min-width:12px; border-bottom:1px dotted var(--line); }
+  .board b { color:var(--tone); letter-spacing:.1em; white-space:nowrap; }
+  .board time { min-width:62px; text-align:right; color:var(--dim); font-weight:400; white-space:nowrap; }
+  .good { --tone:var(--accent); } .failed { --tone:var(--bad); } .paused { --tone:var(--warn); } .off, .idle { --tone:#6b7773; }
+  .board .failed { background:rgba(235,98,99,.09); }
+  .board .failed .led { animation:pulse 1.1s ease-in-out infinite; }
+  .board .why:hover::after, .board .why:focus::after { top:calc(100% + 4px); bottom:auto; border-color:var(--tone); font-weight:400; }
   @media (max-width:900px) { .split { grid-template-columns:minmax(0,1fr); } .status { margin-left:0; text-align:left; } }
-  @media (prefers-reduced-motion:reduce) { .radar::after, .pulse { animation:none; } }
+  @media (prefers-reduced-motion:reduce) { .radar::after, .pulse, .board .led { animation:none !important; } }
   .alert { margin-bottom:8px; padding:8px 12px; border:1px solid var(--bad); border-radius:6px; font:12px var(--mono);
            background:rgba(235,98,99,.12); }
   .alert b { color:var(--bad); }
@@ -94,6 +107,11 @@
     <div><h1>THREAT<span>CAT</span> // API OPERATIONS</h1><a href="/">← Back to lookups</a> · <a href="/investigation">Investigation</a></div>
     <div class="status"><b id="clock"></b><span id="live"></span></div>
   </header>
+  <section>
+    <h2>Integration status</h2>
+    <p class="tally" id="tally"></p>
+    <ul class="board" id="board"></ul>
+  </section>
   <div class="row" id="ranges" role="group" aria-label="Time range"></div>
   <div class="tiles" id="tiles"></div>
   <section>

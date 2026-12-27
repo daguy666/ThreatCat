@@ -66,6 +66,20 @@ def spend(now: float | None = None) -> None:
         _save(s)
 
 
+def used_up() -> str:
+    """Why nothing more may be sent to VirusTotal today or this month, or ''."""
+    try:
+        with _lock:
+            s = _load(time.time())
+    except QuotaExceeded:
+        return "Not sending: the VirusTotal usage file cannot be read."
+    if s["month_count"] >= PER_MONTH:
+        return f"Monthly limit used up: {PER_MONTH} requests. It resets next month (UTC)."
+    if s["day_count"] >= PER_DAY:
+        return f"Daily limit used up: {PER_DAY} requests. It resets at 00:00 UTC."
+    return ""
+
+
 def usage() -> str:
     with _lock:
         s = _load(time.time())

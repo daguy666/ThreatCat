@@ -87,6 +87,8 @@ clicked. Anyone who can open ThreatCat can see it. **Turn feed off** hides it in
 
 Open **API dashboard** from the home page.
 
+- **Integration status:** every outside service, marked good, failed, paused, not set up or not used yet. It goes by
+  the last call made. Hover one that is not good to see why.
 - **Calls over time,** from 1 hour to 90 days. Click a service to remove it, or **only** to see it alone.
 - **Latest calls:** hover one marked failed or not sent to see why.
 - **Limits:** how much of each allowance is used.
