@@ -130,8 +130,18 @@ function meters() {
 }
 
 function feed() {
-  $("feed").replaceChildren(...data.recent.map(c => el("li", null, el("span", { className: "dim" }, clockTime(c.ts)),
-    el("span", null, c.api), el("span", { className: c.ok ? "ok" : "fail" }, c.ok ? "✓ ok" : "✕ failed"))));
+  $("feed").replaceChildren(...data.recent.map(c => {
+    const state = c.ok ? "✓ ok" : c.held ? "‖ not sent" : "✕ failed";
+    const row = el("li", null, el("span", { className: "dim" }, clockTime(c.ts)), el("span", null, c.api),
+      el("span", { className: c.ok ? "ok" : c.held ? "held" : "fail" }, state));
+    if (!c.ok) { // hover, tap or tab to it to see why
+      row.className = "why";
+      row.tabIndex = 0;
+      row.dataset.why = c.why || "No reason was saved: this happened before reasons were recorded.";
+      row.setAttribute("aria-label", `${c.api} ${state.slice(2)}: ${row.dataset.why}`);
+    }
+    return row;
+  }));
 }
 
 // a tiny column trend for one indicator
@@ -155,7 +165,11 @@ function submissions() {
   $("spikes").replaceChildren(...subs.spikes.map(s => el("div", { className: "alert" }, el("b", null, "▲ SPIKE "),
     el("span", { className: "what" }, s.indicator), ` submitted ${s.today} times in 24 hours (usual day: ${s.usual})`)));
   const rows = subs.top.filter(r => !hiddenTypes.has(r.kind));
-  const verdict = light => el("span", { className: "v " + light }, el("i", null), light.toUpperCase());
+  const verdict = light => { // just the circle; the word is there on hover and for screen readers
+    const dot = el("span", { className: "v " + light, title: light.toUpperCase(), role: "img" }, el("i", null));
+    dot.setAttribute("aria-label", light.toUpperCase());
+    return dot;
+  };
   $("repeats").replaceChildren(!rows.length ? el("p", { className: "dim" }, "Nothing submitted in this range.") : el("table", null,
     el("tr", null, el("th", null, "Indicator"), el("th", null, "Type"), el("th", { className: "n" }, "Times"),
       el("th", { className: "wideonly" }, "Trend"), el("th", null, "Verdict"), el("th", { className: "n wideonly" }, "Last")),
@@ -187,6 +201,6 @@ $("ranges").replaceChildren(...RANGES.map(([key, text]) => el("button", { ariaPr
   refresh();
 } }, text)));
 setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString(); }, 1000);
-setInterval(() => { if (!document.hidden && !document.querySelector(".chart:hover")) refresh(); }, 10000);
+setInterval(() => { if (!document.hidden && !document.querySelector(".chart:hover, .why:hover, .why:focus-visible")) refresh(); }, 10000);
 addEventListener("resize", () => data && draw());
 refresh();

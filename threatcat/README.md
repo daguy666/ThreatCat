@@ -143,7 +143,8 @@ attribution: OTX reports are written by community members, and many groups share
 
 `http://127.0.0.1:8765/dashboard` graphs the calls ThreatCat makes to each service over 1, 12 or 24 hours and
 7, 30 or 90 days. Click a service to remove it, or **only** to isolate it. It stores the time, service and
-success of each call in `.cache/usage.db` for 91 days. Counting starts when this
+success of each call in `.cache/usage.db` for 91 days. Hover a failed call under **Latest calls** to see why;
+the reason comes from the status code and rate-limit headers, not from the service's message. Counting starts when this
 version first runs.
 
 The dashboard also graphs submitted indicators by type, lists the most repeated ones (defanged, from

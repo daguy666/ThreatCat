@@ -398,6 +398,8 @@ def _virustotal_get(path: str, key: str) -> Any:
     try:
         vt_quota.spend()
     except vt_quota.QuotaExceeded as exc:
+        why = str(exc).split(", so not sending")[0]  # leave the file path off the dashboard
+        usage.record("VirusTotal", -1, reason=f"Not sent, to stay inside the free limit: {why}.")
         raise TIError(str(exc)) from None
     # no automatic retry: a retry would be a second request against the quota
     try:
@@ -525,11 +527,11 @@ def _malwarebytes(tool: str, args: dict[str, str]) -> dict[str, Any]:
         reply = json.JSONDecoder().raw_decode(text.lstrip())[0]
         usage.record("Malwarebytes", True)
         return reply
-    except TIError:
-        usage.record("Malwarebytes", False)
+    except TIError as exc:
+        usage.record("Malwarebytes", False, reason=f"{exc}.")
         raise
     except Exception as exc:
-        usage.record("Malwarebytes", False)
+        usage.record("Malwarebytes", False, reason=f"No usable answer ({type(exc).__name__}).")
         raise TIError(f"could not get an answer from Malwarebytes ({type(exc).__name__})") from None
 
 

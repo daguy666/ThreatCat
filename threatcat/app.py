@@ -76,8 +76,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": str(exc)})
 
     def do_POST(self) -> None:
-        if self.path in ("/api/drive-used?ok=1", "/api/drive-used?ok=0") and self._may_scan():
-            usage.record("Google Drive", self.path.endswith("1"))
+        used = urlsplit(self.path)
+        if used.path == "/api/drive-used" and self._may_scan():
+            query = parse_qs(used.query)
+            ok, status = query.get("ok") == ["1"], query.get("status", [""])[0]
+            usage.record("Google Drive", ok, reason=None if ok or not status.isdigit() else usage.why_failed(int(status)))
             return self._json(200, {})
         if self.path != "/api/scan" or not self._may_scan():
             return self._json(403, {"error": "Scanning only works on the PC that runs ThreatCat."})

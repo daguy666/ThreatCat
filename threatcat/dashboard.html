@@ -68,7 +68,11 @@
   .feed li { display:flex; gap:10px; padding:3px 0; border-bottom:1px solid rgba(28,58,42,.5); }
   .feed li span:last-child { margin-left:auto; }
   .dim { color:var(--dim); }
-  .ok { color:var(--accent); } .fail { color:var(--bad); }
+  .ok { color:var(--accent); } .fail { color:var(--bad); } .held { color:var(--warn); }
+  .feed li.why { position:relative; cursor:help; }
+  .feed li.why:hover::after, .feed li.why:focus::after { content:attr(data-why); position:absolute; right:0; bottom:calc(100% + 4px);
+    z-index:5; width:max-content; max-width:min(280px, 100%); padding:8px 11px; line-height:1.45; background:#071210;
+    border:1px solid var(--bad); border-radius:10px; box-shadow:0 4px 16px rgba(0,0,0,.6); pointer-events:none; }
   @media (max-width:900px) { .split { grid-template-columns:minmax(0,1fr); } .status { margin-left:0; text-align:left; } }
   @media (prefers-reduced-motion:reduce) { .radar::after, .pulse { animation:none; } }
   .alert { margin-bottom:8px; padding:8px 12px; border:1px solid var(--bad); border-radius:6px; font:12px var(--mono);
