@@ -181,14 +181,30 @@ function spark(values) {
   return root;
 }
 
+// every spike in one box: the busiest few, and the rest behind a button
+const SPIKES_SHOWN = 5;
+let allSpikes = false;
+function spikeAlert(list) {
+  const more = list.length > SPIKES_SHOWN && el("button", { type: "button", ariaExpanded: String(allSpikes), onclick: () => {
+    allSpikes = !allSpikes;
+    spikeAlert(list);
+    $("spikes").querySelector("button").focus();
+  } }, allSpikes ? "Show less" : `+${list.length - SPIKES_SHOWN} more`);
+  $("spikes").replaceChildren(...(!list.length ? [] : [el("div", { className: "alert" },
+    el("b", null, `▲ ${list.length} SPIKE${list.length === 1 ? "" : "S"} IN 24 HOURS`),
+    (allSpikes ? list : list.slice(0, SPIKES_SHOWN)).map(s =>
+      el("span", { className: "chip what", title: `Submitted ${s.today} times in 24 hours (usual day: ${s.usual})` },
+        s.indicator, el("b", null, ` ×${s.today}`))),
+    more || null)]));
+}
+
 // indicators arrive already defanged and are only ever shown as text
 function submissions() {
   const subs = data.submissions;
   legend("sublegend", subs, hiddenTypes);
   chart("subchart", subs, hiddenTypes, "submissions");
   $("subcount").textContent = `${subs.total} submitted, ${subs.unique} different, in ${RANGES.find(r => r[0] === span)[1]}`;
-  $("spikes").replaceChildren(...subs.spikes.map(s => el("div", { className: "alert" }, el("b", null, "▲ SPIKE "),
-    el("span", { className: "what" }, s.indicator), ` submitted ${s.today} times in 24 hours (usual day: ${s.usual})`)));
+  spikeAlert(subs.spikes);
   const rows = subs.top.filter(r => !hiddenTypes.has(r.kind));
   const verdict = light => { // just the circle; the word is there on hover and for screen readers
     const dot = el("span", { className: "v " + light, title: light.toUpperCase(), role: "img" }, el("i", null));

@@ -88,9 +88,11 @@
   .board .why:hover::after, .board .why:focus::after { top:calc(100% + 4px); bottom:auto; border-color:var(--tone); font-weight:400; }
   @media (max-width:900px) { .split { grid-template-columns:minmax(0,1fr); } .status { margin-left:0; text-align:left; } }
   @media (prefers-reduced-motion:reduce) { .radar::after, .pulse, .board .led { animation:none !important; } }
-  .alert { margin-bottom:8px; padding:8px 12px; border:1px solid var(--bad); border-radius:6px; font:12px var(--mono);
+  .alert { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-bottom:8px; padding:8px 12px; border:1px solid var(--bad); border-radius:6px; font:12px var(--mono);
            background:rgba(235,98,99,.12); }
   .alert b { color:var(--bad); }
+  .chip { padding:2px 9px; border:1px solid rgba(235,98,99,.45); border-radius:999px; }
+  .alert button { padding:2px 9px; border-radius:999px; }
   .what { overflow-wrap:anywhere; }
   tr.hot td { background:rgba(235,98,99,.09); }
   .spark { width:120px; }
