@@ -160,10 +160,17 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/pulse":
             if self.headers.get("X-Threatcat") != "1":
                 return self._json(403, {"error": "forbidden"})
+            pulse_id = parse_qs(url.query).get("id", [""])[0]
             try:
-                return self._json(200, otx_pulse(parse_qs(url.query).get("id", [""])[0]))
+                pulse = otx_pulse(pulse_id)
             except TIError as exc:
                 return self._json(400, {"error": str(exc)})
+            history.record_pulse(pulse_id, pulse["name"], pulse["total"])
+            return self._json(200, pulse)
+        if url.path == "/api/pulses":
+            if self.headers.get("X-Threatcat") != "1":
+                return self._json(403, {"error": "forbidden"})
+            return self._json(200, {"rows": history.pulses()})
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.

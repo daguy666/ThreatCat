@@ -166,5 +166,6 @@ that browser; lookups are still recorded. To erase the list, delete that file.
 a relations graph and a list of what they share: addresses, domains, malware, actors, OTX reports and networks.
 Longer lists pause for VirusTotal's 4-a-minute limit; you can skip the wait. These are leads, not proof.
 **Test with 5 random from the feed** picks past indicators and runs them without counting them as new submissions.
+The last 10 OTX pulses you investigate are listed there, ready to run again.
 **Save investigation report to Google Drive** writes the summary, the graph, what connects them and what to do.
 \n

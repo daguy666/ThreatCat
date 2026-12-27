@@ -363,8 +363,34 @@ function reportButton() {
   }));
 }
 
+// OTX pulses investigated before, offered while the page is empty
+let pulseFeed = [];
+
+function showFeed() {
+  $("feedbox").hidden = !pulseFeed.length || results.length > 0 || $("run").disabled;
+  $("pulses").replaceChildren(el("table", null,
+    el("thead", null, el("tr", null, ...["Pulse", "Indicators", "Last run", "", ""].map(t => el("th", null, t)))),
+    el("tbody", null, ...pulseFeed.map(p => {
+      const url = "https://otx.alienvault.com/pulse/" + p.id;
+      const go = el("button", { type: "button" }, "Investigate");
+      go.addEventListener("click", () => { $("input").value = url; run(); });
+      return el("tr", null, el("td", { className: "what" }, p.name), el("td", null, String(p.total)),
+        el("td", null, new Date(p.ts * 1000).toLocaleDateString()),
+        el("td", null, el("a", { href: url, target: "_blank", rel: "noreferrer noopener" }, "Open on OTX")),
+        el("td", null, go));
+    }))));
+}
+
+async function loadFeed() {
+  try {
+    pulseFeed = (await (await fetch("/api/pulses", { headers: { "X-Threatcat": "1" } })).json()).rows || [];
+  } catch { /* the page works without it */ }
+  showFeed();
+}
+
 function show() {
   $("results").hidden = !results.length;
+  showFeed();
   $("reportbox").hidden = $("run").disabled || !results.some(r => !r.error); // only once a run has finished
   if (!results.length) return;
   const seen = new Set(visible().nodes.filter(n => !n.indicator).map(n => n.kind));
@@ -421,6 +447,7 @@ async function run(fromFeed) {
   $("run").disabled = $("random").disabled = false;
   reportButton();
   show();
+  loadFeed();
   try { sessionStorage.setItem("investigation", JSON.stringify({ input: $("input").value, results })); } catch { /* not kept */ }
 }
 
@@ -475,3 +502,4 @@ try {
     $("input").value = "";
   }
 } catch { /* start fresh */ }
+loadFeed();

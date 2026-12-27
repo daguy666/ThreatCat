@@ -1,4 +1,4 @@
-"""The front page's feed of submitted indicators.
+"""The front page's feed of submitted indicators, and the Investigation page's feed of OTX pulses.
 
 Indicators are defanged BEFORE they are saved, so nothing live is ever stored or sent to the page.
 Kept in .cache/history.db on this PC, which git ignores.
@@ -18,6 +18,7 @@ KEEP = 200                  # entries in the front page feed
 LOG_SECONDS = 91 * 86400    # how long each submission is counted
 TYPES = ["ip", "domain", "url", "email", "phone", "hash", "actor"]  # graph colour order
 SPIKE = 3                   # this many in 24 hours, and this many times the usual day
+PULSES = 10                 # entries in the Investigation page feed
 
 
 def safe(kind: str, value: str) -> str:
@@ -46,6 +47,7 @@ def _db() -> sqlite3.Connection:
                "(indicator TEXT PRIMARY KEY, ts REAL, kind TEXT, light TEXT, badge TEXT, verdict TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS submissions (ts REAL, kind TEXT, indicator TEXT, light TEXT)")
     db.execute("CREATE INDEX IF NOT EXISTS submissions_ts ON submissions (ts)")
+    db.execute("CREATE TABLE IF NOT EXISTS pulses (id TEXT PRIMARY KEY, ts REAL, name TEXT, total INTEGER)")
     return db
 
 
@@ -80,6 +82,32 @@ def recent(limit: int = 50) -> list[dict[str, Any]]:
     except (sqlite3.Error, OSError):
         return []
     return [dict(zip(("ts", "kind", "indicator", "light", "badge", "verdict"), row)) for row in rows]
+
+
+def record_pulse(pulse_id: str, name: str, total: int) -> None:
+    """Remember an OTX pulse that was investigated. Never raises."""
+    pulse_id = pulse_id.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{24}", pulse_id):
+        return
+    # the name is someone else's text: drop control characters and defang anything that looks live
+    name = "".join(c for c in name if not unicodedata.category(c).startswith("C"))
+    name = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", lambda m: m.group(0).replace(".", "[.]"), name)
+    name = re.sub(r"(?i)\bhttp(s?)://", r"hxxp\1[://]", name)
+    try:
+        with closing(_db()) as db, db:
+            db.execute("INSERT OR REPLACE INTO pulses VALUES (?, ?, ?, ?)", (pulse_id, time.time(), name[:140], int(total)))
+            db.execute("DELETE FROM pulses WHERE id NOT IN (SELECT id FROM pulses ORDER BY ts DESC LIMIT ?)", (PULSES,))
+    except (sqlite3.Error, OSError, ValueError):
+        pass
+
+
+def pulses() -> list[dict[str, Any]]:
+    try:
+        with closing(_db()) as db:
+            rows = db.execute("SELECT id, ts, name, total FROM pulses ORDER BY ts DESC LIMIT ?", (PULSES,)).fetchall()
+    except (sqlite3.Error, OSError):
+        return []
+    return [dict(zip(("id", "ts", "name", "total"), row)) for row in rows]
 
 
 def activity(starts: list[int], width: int, limit: int = 15) -> dict[str, Any]:
