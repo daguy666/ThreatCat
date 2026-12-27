@@ -160,7 +160,7 @@ that browser; lookups are still recorded. To erase the list, delete that file.
 
 ## Investigation
 
-`/investigation` takes up to 10 indicators, pasted as CSV or typed one per line with Shift+Enter (Enter starts; defanged input is fine), looks each one up, and shows a summary table,
+`/investigation` takes up to 10 indicators, pasted as CSV or typed one per line with Shift+Enter (Enter starts; defanged input is fine). An OTX pulse link brings in up to 10 of that report's indicators, looks each one up, and shows a summary table,
 a relations graph and a list of what they share: addresses, domains, malware, actors, OTX reports and networks.
 Longer lists pause for VirusTotal's 4-a-minute limit; you can skip the wait. These are leads, not proof.
 **Test with 5 random from the feed** picks past indicators and runs them without counting them as new submissions.

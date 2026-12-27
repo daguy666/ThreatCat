@@ -17,6 +17,7 @@ import urlscan_scan
 import usage
 import vt_quota
 from sources import api_key as setting
+from sources import otx_pulse
 
 # 0.0.0.0 lets other devices on your network use it. There is no password.
 HOST, PORT = setting("THREATCAT_HOST") or "127.0.0.1", 8765
@@ -153,6 +154,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Threatcat") != "1":
                 return self._json(403, {"error": "forbidden"})
             return self._json(200, {"rows": history.recent()})
+        if url.path == "/api/pulse":
+            if self.headers.get("X-Threatcat") != "1":
+                return self._json(403, {"error": "forbidden"})
+            try:
+                return self._json(200, otx_pulse(parse_qs(url.query).get("id", [""])[0]))
+            except TIError as exc:
+                return self._json(400, {"error": str(exc)})
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.

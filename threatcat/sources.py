@@ -126,6 +126,31 @@ def blurb(pulses: list[dict[str, Any]], total: int) -> str:
     return "\n".join(lines)
 
 
+# indicator types in an OTX report that ThreatCat can look up
+PULSE_TYPES = {"ipv4", "ipv6", "domain", "hostname", "url", "uri", "email",
+               "filehash-md5", "filehash-sha1", "filehash-sha256"}
+
+
+def otx_pulse(pulse_id: str, limit: int = 10) -> dict[str, Any]:
+    """The indicators in one OTX report, defanged. A long report is sampled across its types."""
+    info = ti_otx.get_pulse(pulse_id, max_indicators=1)["pulse"]  # also checks the ID
+    # old reports' indicators are often marked inactive, and OTX leaves those out unless asked
+    rows = ti_otx._get(f"/pulses/{info['id']}/indicators",
+                       {"limit": 200, "page": 1, "include_inactive": 1}).get("results") or []
+    rows.sort(key=lambda r: not r.get("is_active", 1))  # active ones first
+    by_type: dict[str, dict[str, bool]] = {}
+    for row in rows:
+        kind, value = str(row.get("type", "")), str(row.get("indicator", "")).strip()
+        if kind.lower() in PULSE_TYPES and value:
+            by_type.setdefault(kind, {}).setdefault(defang_indicator(value, kind), not row.get("is_active", 1))
+    queues, picked = [list(v.items()) for v in by_type.values()], []
+    while len(picked) < limit and any(queues):
+        picked += [q.pop(0) for q in queues if q][:limit - len(picked)]
+    total = max(len(rows), info.get("indicator_count") or 0)
+    return {"name": info.get("name") or "Untitled report", "url": info.get("url"), "total": total,
+            "indicators": [value for value, _ in picked], "inactive": sum(old for _, old in picked)}
+
+
 # ------------------------------------------------------------------- sources
 def otx(kind, value, ips, key):
     d = ti_otx.lookup_indicator({"domain": "domain", "hash": "file"}.get(kind, "ipv4"), value)

@@ -34,6 +34,39 @@ function parse(text) {
   return [...new Set(fields.filter(f => f && !HEADERS.has(f.toLowerCase())).map(refang))];
 }
 
+// An OTX pulse link (or its 24-character ID) stands for the indicators inside it
+const PULSE = /^(?:(?:https?:\/\/)?otx\.alienvault\.com\/pulse\/)?([0-9a-f]{24})\/?(?:[?#].*)?$/i;
+
+async function expand(queries) {
+  const list = new Map(), notes = [], seen = new Set(); // query -> the pulses it came from
+  const add = (query, pulse) => {
+    if (!list.has(query)) list.set(query, []);
+    if (pulse) list.get(query).push(pulse);
+  };
+  for (const query of queries) {
+    const id = PULSE.exec(query)?.[1].toLowerCase();
+    if (!id) { add(query); continue; }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (list.size >= MAX) { // full, so there is no reason to read more pulses
+      notes.push(`Pulse ${id} was not read: already at ${MAX} indicators.`);
+      continue;
+    }
+    $("status").textContent = "Reading the OTX pulse…";
+    try {
+      const res = await fetch("/api/pulse?id=" + id, { headers: { "X-Threatcat": "1" } });
+      const pulse = await res.json();
+      if (!res.ok) throw new Error(pulse.error);
+      pulse.indicators.forEach(i => add(refang(i), { id, name: pulse.name }));
+      notes.push(`Pulse “${pulse.name}”: ` + (pulse.total > pulse.indicators.length
+        ? `${pulse.indicators.length} of its ${pulse.total} indicators taken.` : `${pulse.total} indicators.`) + (pulse.inactive ? ` OTX marks ${pulse.inactive} of them inactive.` : ""));
+    } catch (error) {
+      notes.push("Could not read the pulse: " + error.message);
+    }
+  }
+  return { list: [...list], notes };
+}
+
 async function ask(query, asTyped) {
   const res = await fetch(`/api/lookup?q=${encodeURIComponent(query)}${asTyped ? "&as_typed=1" : ""}${replay ? "&replay=1" : ""}`, { headers: { "X-Threatcat": "1" } });
   const data = await res.json();
@@ -269,23 +302,29 @@ function show() {
 async function run(fromFeed) {
   const queries = parse($("input").value);
   if (!queries.length || $("run").disabled) return;
-  const list = queries.slice(0, MAX);
   $("run").disabled = $("random").disabled = true;
   skipWait = false;
   replay = fromFeed === true;
   results = [];
   show();
-  for (const [i, query] of list.entries()) {
+  const { list: found, notes } = await expand(queries);
+  const list = found.slice(0, MAX);
+  for (const [i, [query, pulses]] of list.entries()) {
     const position = `${i + 1} of ${list.length}`;
     $("status").textContent = `Looking up ${position}: ${defang(query)}`;
     try {
-      results.push({ query, ...digest(await lookUp(query, position)) });
+      const result = { query, ...digest(await lookUp(query, position)) };
+      for (const p of pulses) { // tie it to the pulse it came from
+        const key = "report:https://otx.alienvault.com/pulse/" + p.id;
+        result.things = [...result.things.filter(t => t.key !== key), { key, kind: "report", name: p.name, why: "is listed in" }];
+      }
+      results.push(result);
     } catch (error) {
       results.push({ query, error: error.message });
     }
     show();
   }
-  $("status").textContent = `Done: ${list.length} looked up.` + (queries.length > MAX ? ` Only the first ${MAX} were used.` : "");
+  $("status").textContent = [`Done: ${list.length} looked up.`, ...notes, found.length > MAX ? `Only the first ${MAX} were used.` : ""].join(" ");
   $("run").disabled = $("random").disabled = false;
   try { sessionStorage.setItem("investigation", JSON.stringify({ input: $("input").value, results })); } catch { /* not kept */ }
 }
