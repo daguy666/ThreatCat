@@ -37,6 +37,23 @@ function parse(text) {
 // An OTX pulse link (or its 24-character ID) stands for the indicators inside it
 const PULSE = /^(?:(?:https?:\/\/)?otx\.alienvault\.com\/pulse\/)?([0-9a-f]{24})\/?(?:[?#].*)?$/i;
 
+const VERBS = ["sniffing out", "stalking", "pawing at", "pouncing on", "tracking"];
+
+function logLine(...kids) {
+  const line = el("div", null, ...kids);
+  $("log").append(line);
+  $("log").scrollTop = $("log").scrollHeight;
+  return line;
+}
+const busy = text => [el("b", null, "[>] "), el("span", { className: "now" }, text), el("span", { className: "cursor" })];
+
+// move the cat along its track, and fill the bar under it, as far as the lookups have got
+function hunting(done, total) {
+  const share = total ? done / total : 0, filled = Math.round(share * 24);
+  $("cat").style.left = `calc((100% - 144px) * ${share})`;
+  $("meter").textContent = `[${"#".repeat(filled)}${"·".repeat(24 - filled)}] ${Math.round(share * 100)}%  ${done}/${total || "?"}`;
+}
+
 async function expand(queries) {
   const list = new Map(), notes = [], seen = new Set(); // query -> the pulses it came from
   const add = (query, pulse) => {
@@ -53,6 +70,7 @@ async function expand(queries) {
       continue;
     }
     $("status").textContent = "Reading the OTX pulse…";
+    const reading = logLine(...busy("fetching the OTX pulse…"));
     try {
       const res = await fetch("/api/pulse?id=" + id, { headers: { "X-Threatcat": "1" } });
       const pulse = await res.json();
@@ -63,6 +81,7 @@ async function expand(queries) {
     } catch (error) {
       notes.push("Could not read the pulse: " + error.message);
     }
+    reading.querySelector(".cursor").remove();
   }
   return { list: [...list], notes };
 }
@@ -85,8 +104,12 @@ async function lookUp(query, position) {
     $("skip").hidden = false;
     while (seconds-- > 0 && !skipWait) {
       $("status").textContent = `${position}: waiting ${seconds}s for VirusTotal's 4-a-minute limit…`;
+      $("hunt").classList.add("napping");
+      $("nap").textContent = `zZz cat nap: ${seconds}s until VirusTotal lets us back in (4 a minute)`;
       await pause(1000);
     }
+    $("hunt").classList.remove("napping");
+    $("nap").textContent = "";
     $("skip").hidden = true;
   }
 }
@@ -361,11 +384,17 @@ async function run(fromFeed) {
   replay = fromFeed === true;
   results = [];
   show();
+  $("log").replaceChildren();
+  $("hunt").hidden = false;
+  $("status").classList.add("sr"); // the terminal shows it; screen readers still hear this line
+  hunting(0, 0);
   const { list: found, notes } = await expand(queries);
   const list = found.slice(0, MAX);
   for (const [i, [query, pulses]] of list.entries()) {
     const position = `${i + 1} of ${list.length}`;
     $("status").textContent = `Looking up ${position}: ${defang(query)}`;
+    hunting(i, list.length);
+    const line = logLine(...busy(`${VERBS[i % VERBS.length]} ${defang(query)}`));
     try {
       const result = { query, ...digest(await lookUp(query, position)) };
       for (const p of pulses) { // tie it to the pulse it came from
@@ -373,11 +402,21 @@ async function run(fromFeed) {
         result.things = [...result.things.filter(t => t.key !== key), { key, kind: "report", name: p.name, why: "is listed in" }];
       }
       results.push(result);
+      line.replaceChildren(el("b", null, "[+] "), el("span", { className: "v " + result.light, title: result.badge }, el("i", null)),
+        ` ${result.safe} · ${result.headline}`);
     } catch (error) {
       results.push({ query, error: error.message });
+      line.replaceChildren(el("b", null, "[!] "), `${defang(query)} · ${error.message}`);
     }
+    hunting(i + 1, list.length);
     show();
   }
+  if (list.length) { // a moment to see the cat get there
+    logLine(el("b", null, "[✓] "), el("span", { className: "now" }, "hunt complete"));
+    await pause(1400);
+  }
+  $("hunt").hidden = true;
+  $("status").classList.remove("sr");
   $("status").textContent = [`Done: ${list.length} looked up.`, ...notes, found.length > MAX ? `Only the first ${MAX} were used.` : ""].join(" ");
   $("run").disabled = $("random").disabled = false;
   reportButton();
