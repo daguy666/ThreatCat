@@ -10,6 +10,12 @@ The web app is in [threatcat](threatcat/README.md). The rest of this repo is the
 
 ![Animated flowchart: an indicator is identified, sent to matching sources, and returned as a verdict with next steps](docs/flow.svg)
 
+### Investigations
+
+![Animated flowchart: several indicators are looked up one at a time, then compared and shown as a table, a graph and a list of connections](docs/investigation.svg)
+
+More: [how it works](docs/how-it-works.md) · [usage](docs/usage.md)
+
 ## threat-intel
 
 Repeatable threat-intel briefs: search terms in, prioritised mitigations + HTML dashboard out.

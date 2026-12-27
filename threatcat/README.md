@@ -1,6 +1,8 @@
 # threatcat
 
-Look up an IP address, domain, link, email address, phone number or file hash across several threat-intel and OSINT sources.
+Look up an IP address, domain, link, email address, phone number, file hash or threat actor across several threat-intel and OSINT sources.
+
+**Docs:** [usage](../docs/usage.md) · [how it works](../docs/how-it-works.md)
 
 ## Run
 
@@ -118,7 +120,7 @@ automatically, put this in `.git/hooks/pre-push`:
 ## urlscan.io: private scans only
 
 A lookup only searches existing urlscan.io scans. Results for an IP, domain or link also have a **Scan privately
-with urlscan.io** button. It asks first, submits a private scan, and shows the screenshot (click it for full size), final address, page
+with urlscan.io** button. It submits a private scan (links that could act on an account need a second press), and shows the screenshot (click it for full size), final address, page
 details and verdict; the verdict is added to the TL;DR. It needs `URLSCAN_API_KEY` and works only on the PC
 running ThreatCat.
 
@@ -158,7 +160,6 @@ The home page (not the results; click the logo to get back) lists recent lookups
 saved, nothing in the list is clickable, and logins and query strings are cut from links. The newest 200 are kept
 in `.cache/history.db` on this PC. Anyone who can open ThreatCat can see the list. **Turn feed off** hides it in
 that browser; lookups are still recorded. To erase the list, delete that file.
-\n
 
 ## Investigation
 
@@ -168,4 +169,3 @@ Longer lists pause for VirusTotal's 4-a-minute limit; you can skip the wait. The
 **Test with 5 random from the feed** picks past indicators and runs them without counting them as new submissions.
 The last 10 OTX pulses you investigate are listed there, ready to run again.
 **Save investigation report to Google Drive** writes the summary, the graph, what connects them and what to do.
-\n

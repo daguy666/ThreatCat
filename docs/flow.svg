@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 700" width="960" height="700" role="img" aria-labelledby="t d" font-family="Segoe UI, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 780" width="960" height="780" role="img" aria-labelledby="t d" font-family="Segoe UI, system-ui, sans-serif">
 <title id="t">How a ThreatCat lookup works</title>
-<desc id="d">You paste an indicator, ThreatCat works out what it is, asks the matching sources, then shows a red, yellow or green verdict with next steps. A threat actor name gets a profile instead.</desc>
+<desc id="d">You paste an indicator, ThreatCat works out what it is, asks the matching sources, then shows a red, yellow or green verdict with next steps. A threat actor name gets a profile instead. When you ask, it can also scan privately, show an attack chain or save a report. Several indicators at once go to the Investigation page.</desc>
 <style>
   .wire { fill:none; stroke:#54c424; stroke-width:2; stroke-dasharray:7 7; animation:march 1s linear infinite; }
   .src { animation:glow 3s ease-in-out infinite; }
@@ -10,7 +10,7 @@
   @keyframes lamp { 0% { opacity:1; } 33.4% { opacity:.25; } }
   @media (prefers-reduced-motion:reduce) { .wire,.src,.lamp { animation:none; } .yarn { display:none; } }
 </style>
-<rect width="960" height="700" rx="16" fill="#030a09"/>
+<rect width="960" height="780" rx="16" fill="#030a09"/>
 <rect x="330" y="24" width="300" height="50" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
 <text x="480" y="55" font-size="17" fill="#e6e8e7" font-weight="600" text-anchor="middle">Paste something suspicious</text>
 <path class="wire" d="M480 74V108"/>
@@ -80,5 +80,13 @@
 <path class="wire" d="M365 606V632"/>
 <g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M365 606V632" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.75;1.0;1"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.75;0.999"/></g>
 <rect x="25" y="632" width="680" height="46" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
-<text x="365" y="661" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle">Source cards with report links · What to do, when something is flagged</text>
+<text x="365" y="661" font-size="14" fill="#e6e8e7" font-weight="400" text-anchor="middle">Source cards with report links · Related actors and campaigns · What to do</text>
+<path class="wire" d="M365 678V702"/>
+<rect x="25" y="702" width="680" height="54" rx="10" fill="#030a09" stroke="#54c424" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="365" y="724" font-size="12" fill="#8b9894" text-anchor="middle">ONLY WHEN YOU ASK</text>
+<text x="365" y="744" font-size="14" fill="#e6e8e7" text-anchor="middle">Private urlscan.io scan · Attack chain for a file · Report to Google Drive</text>
+<rect x="730" y="632" width="210" height="124" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="835" y="678" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Several at once?</text>
+<text x="835" y="702" font-size="13" fill="#8b9894" text-anchor="middle">Use the Investigation</text>
+<text x="835" y="720" font-size="13" fill="#8b9894" text-anchor="middle">page: up to 10</text>
 </svg>

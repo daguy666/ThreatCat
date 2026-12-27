@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 776" width="960" height="776" role="img" aria-labelledby="t d" font-family="Segoe UI, system-ui, sans-serif">
+<title id="t">How a ThreatCat investigation works</title>
+<desc id="d">Up to ten indicators, typed, taken from an OTX pulse or picked from the feeds, are each looked up in turn. ThreatCat notes what each one names, finds what they share, and shows a summary table, a relations graph and a list of connections, which can be saved as a report.</desc>
+<style>
+  .wire { fill:none; stroke:#54c424; stroke-width:2; stroke-dasharray:7 7; animation:march 1s linear infinite; }
+  .tie { fill:none; stroke:#3f7a52; stroke-width:1.5; stroke-dasharray:300; animation:draw 8s ease-out infinite both; }
+  .hub { animation:hub 2s ease-in-out infinite alternate; }
+  .halo { paint-order:stroke; stroke:#10261a; stroke-width:5px; }
+  .hunter { animation:hunt 8s ease-in-out infinite; }
+  .body { animation:bob .36s ease-in-out infinite alternate; }
+  .leg { transform-box:view-box; animation:step .36s ease-in-out infinite alternate; }
+  .back { transform-origin:48px 66px; }
+  .front { transform-origin:92px 66px; }
+  .other { animation-direction:alternate-reverse; }
+  .tail { transform-box:view-box; transform-origin:36px 56px; animation:wag .7s ease-in-out infinite alternate; }
+  .hunter .yarn { transform-box:fill-box; transform-origin:center; animation:roll .9s linear infinite; }
+  @keyframes march { to { stroke-dashoffset:-14; } }
+  @keyframes draw { 0% { stroke-dashoffset:300; } 20%,100% { stroke-dashoffset:0; } }
+  @keyframes hub { to { r:12px; } }
+  @keyframes hunt { 0%,8% { transform:translateX(0); } 85%,100% { transform:translateX(720px); } }
+  @keyframes bob { to { transform:translateY(-5px); } }
+  @keyframes step { from { transform:rotate(32deg); } to { transform:rotate(-32deg); } }
+  @keyframes wag { from { transform:rotate(-12deg); } to { transform:rotate(14deg); } }
+  @keyframes roll { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } .tie { stroke-dasharray:none; } g.yarn[opacity] { display:none; } }
+</style>
+<rect width="960" height="776" rx="16" fill="#030a09"/>
+<rect x="25" y="24" width="290" height="58" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="170" y="49" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">Type or paste up to 10</text>
+<text x="170" y="70" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">CSV, or one per line</text>
+<rect x="335" y="24" width="290" height="58" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="480" y="49" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">Or an OTX pulse link</text>
+<text x="480" y="70" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">takes up to 10 of its indicators</text>
+<rect x="645" y="24" width="290" height="58" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="790" y="49" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">Or pick from the feeds</text>
+<text x="790" y="70" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">a past pulse, or 5 random indicators</text>
+<path class="wire" d="M170 82V98H480V116"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M170 82V98H480V116" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0;0.12;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.0;0.12"/></g>
+<path class="wire" d="M480 82V116"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 82V116" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0;0.12;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.0;0.12"/></g>
+<path class="wire" d="M790 82V98H480V116"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M790 82V98H480V116" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0;0.12;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.0;0.12"/></g>
+<rect x="25" y="116" width="910" height="126" rx="10" fill="#020807" stroke="#27472f" stroke-width="1.5"/>
+<text x="480" y="140" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">One full lookup for each, one at a time</text>
+<text x="480" y="159" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">waits for VirusTotal's 4-a-minute limit, or you skip it</text>
+<path d="M45 228H915" stroke="#27472f" stroke-dasharray="4 5"/>
+<g class="hunter"><svg x="45" y="168" width="144" height="60" viewBox="0 0 240 100" fill="none" stroke="#54c424" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" overflow="visible">
+      <path class="leg back other" d="M48 66L46 92h7"/>
+      <path class="leg front other" d="M92 66L90 92h7"/>
+      <g class="body">
+        <path class="tail" d="M36 56C14 52 8 34 18 18"/>
+        <ellipse cx="68" cy="60" rx="36" ry="18"/>
+        <path fill="#030a09" d="M94 40L96 17l11 11h10l11-11 2 23c4 16-8 24-18 24S90 56 94 40z"/>
+        <path d="M103 41l5 2M121 41l-5 2M110 50l2 2 2-2M126 49l12-3M126 54l12 2"/>
+      </g>
+      <path class="leg back" d="M48 66L46 92h7"/>
+      <path class="leg front" d="M92 66L90 92h7"/>
+      <path stroke-width="1.5" d="M138 96q10-8 20 0t24-8"/>
+      <g class="yarn">
+        <circle cx="200" cy="80" r="17"/>
+        <path stroke-width="1.5" d="M186 72q16 2 24 20M191 66q18 8 22 24M184 82q10 0 16 14M206 64q-12 12-20 26M216 74q-10 14-24 21"/>
+      </g>
+    </svg></g>
+<path class="wire" d="M480 242V268"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 242V268" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.38;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.3;0.38"/></g>
+<rect x="25" y="268" width="910" height="74" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="480" y="293" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Note what each one names</text>
+<circle cx="95" cy="319" r="6" fill="#338ced"/>
+<text x="107" y="323" font-size="13" fill="#8b9894" font-weight="400" text-anchor="start">IP addresses</text>
+<circle cx="248" cy="319" r="6" fill="#00a888"/>
+<text x="260" y="323" font-size="13" fill="#8b9894" font-weight="400" text-anchor="start">domains</text>
+<circle cx="378" cy="319" r="6" fill="#e24d8b"/>
+<text x="390" y="323" font-size="13" fill="#8b9894" font-weight="400" text-anchor="start">threat actors</text>
+<circle cx="535" cy="319" r="6" fill="#e76624"/>
+<text x="547" y="323" font-size="13" fill="#8b9894" font-weight="400" text-anchor="start">malware</text>
+<circle cx="660" cy="319" r="6" fill="#9887ef"/>
+<text x="672" y="323" font-size="13" fill="#8b9894" font-weight="400" text-anchor="start">OTX reports</text>
+<circle cx="800" cy="319" r="6" fill="#d28e05"/>
+<text x="812" y="323" font-size="13" fill="#8b9894" font-weight="400" text-anchor="start">networks (weak)</text>
+<path class="wire" d="M480 342V368"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 342V368" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.42;0.5;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.42;0.5"/></g>
+<rect x="25" y="368" width="910" height="184" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="480" y="393" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Find what they share, or where one points at another</text>
+<path class="tie" style="animation-delay:0.0s" d="M250 440L480 432"/>
+<path class="tie" style="animation-delay:0.25s" d="M250 510L480 432"/>
+<path class="tie" style="animation-delay:0.5s" d="M250 440L480 508"/>
+<path class="tie" style="animation-delay:0.75s" d="M250 510L480 508"/>
+<path class="tie" style="animation-delay:1.0s" d="M710 476L480 508"/>
+<path class="tie" style="animation-delay:1.25s" d="M250 440L250 510"/>
+<circle cx="250" cy="440" r="13" fill="#8b9894" stroke="#eb6263" stroke-width="5"/>
+<text x="222" y="445" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="end">a link</text>
+<circle cx="250" cy="510" r="13" fill="#00a888" stroke="#eb6263" stroke-width="5"/>
+<text x="222" y="515" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="end">a domain</text>
+<circle cx="710" cy="476" r="13" fill="#338ced" stroke="#fbb315" stroke-width="5"/>
+<text x="738" y="481" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="start">an IP address</text>
+<circle class="hub" cx="480" cy="432" r="9" fill="#e24d8b"/>
+<text x="480" y="458" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle" class="halo">same threat actor</text>
+<circle class="hub" cx="480" cy="508" r="9" fill="#9887ef"/>
+<text x="480" y="534" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle" class="halo">same OTX report</text>
+<text x="178" y="480" font-size="11" fill="#8b9894" font-weight="400" text-anchor="end">uses</text>
+<path class="wire" d="M480 552V572H170V590"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 552V572H170V590" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.62;0.74;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.62;0.74"/></g>
+<path class="wire" d="M480 552V590"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 552V590" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.62;0.74;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.62;0.74"/></g>
+<path class="wire" d="M480 552V572H790V590"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 552V572H790V590" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.62;0.74;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.62;0.74"/></g>
+<rect x="25" y="590" width="290" height="62" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="170" y="617" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">At a glance</text>
+<text x="170" y="639" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">verdict and summary for each</text>
+<rect x="335" y="590" width="290" height="62" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="480" y="617" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">Relations graph</text>
+<text x="480" y="639" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">drag it around to untangle</text>
+<rect x="645" y="590" width="290" height="62" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="790" y="617" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">What connects them</text>
+<text x="790" y="639" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">the same links as a table</text>
+<path class="wire" d="M480 652V678"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M480 652V678" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.8;0.9;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.8;0.9"/></g>
+<rect x="25" y="678" width="910" height="56" rx="10" fill="#030a09" stroke="#54c424" stroke-width="1.5"/>
+<text x="480" y="701" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Save investigation report to Google Drive</text>
+<text x="480" y="721" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">summary, graph, connections and what to do · only when you ask, on the PC running ThreatCat</text>
+<text x="480" y="760" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">A line means a source connects the two. It is a lead, not proof.</text>
+</svg>
