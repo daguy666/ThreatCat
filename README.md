@@ -1,5 +1,5 @@
 # ThreatCat
-AI slopped osint tool. 
+AI slopped osint tool. <img src="https://cdn.simpleicons.org/claude/D97757" alt="Claude logo" width="16" height="16"> 
 
 
 The web app is in [threatcat](threatcat/README.md). The rest of this repo is the tooling it builds on.
