@@ -127,6 +127,9 @@
   .rows .v i { width:9px; height:9px; border-radius:50%; background:#6b7773; }
   .rows .v.red i { background:var(--bad); } .rows .v.yellow i { background:var(--warn); } .rows .v.green i { background:var(--good); }
   @media (max-width:600px) { .rows > div { grid-template-columns:58px minmax(0,1fr) 80px; } .rows .when { display:none; } }
+  .blurb { margin:0 0 10px; padding:10px 12px; border-left:3px solid var(--accent); border-radius:4px; background:var(--cell);
+           line-height:1.55; overflow-wrap:anywhere; }
+  .blurb b { color:var(--accent); font-family:var(--mono); }
 </style>
 </head>
 <body>
@@ -245,6 +248,7 @@ function sourceCard(c) {
   return card(c.title,
     c.scan_id ? Scan.picture(c.scan_id) : null,
     // short values share a row; long ones (a summary, a list) get the whole row
+    c.tldr ? el("div", { className: "blurb" }, el("b", null, "TL;DR"), c.tldr.split("\n").map(line => el("div", null, line))) : null,
     c.facts.length ? el("div", { className: "grid" }, c.facts.map(([k, v]) =>
       el("div", { className: v.length > 45 ? "cell wide" : "cell" }, el("small", null, k), el("div", null, v)))) : null,
     c.tree?.length ? [el("p", { className: "dim" }, "Process tree"), treeView(c.tree)] : null,

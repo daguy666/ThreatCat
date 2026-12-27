@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
 
 import ti_otx  # noqa: E402  (also loads OTX_API_KEY from .env)
-from ti_common import TIError, clean, defang_indicator, http_get_json  # noqa: E402
+from ti_common import TIError, age_days, clean, defang_indicator, defang_text, http_get_json  # noqa: E402
 
 import actors  # noqa: E402
 import usage  # noqa: E402
@@ -78,6 +78,54 @@ def day(value: Any) -> str:
     return str(value or "")[:10]
 
 
+def _common(values, limit: int) -> list[str]:
+    """The most repeated short names, ignoring case. Hashes and pasted notes in the fields are skipped."""
+    counts: dict[str, list[Any]] = {}
+    for value in values:
+        for part in re.split(r"[,;|]", str(value or "")):
+            text = clean(part, 60)
+            if not 1 < len(text) <= 28 or ":" in text or re.search(r"[0-9a-fA-F]{16}", text):
+                continue
+            counts.setdefault(text.lower(), [0, defang_text(text, 60)])[0] += 1
+    return [text for _, text in sorted(counts.values(), key=lambda c: -c[0])[:limit]]
+
+
+def blurb(pulses: list[dict[str, Any]], total: int) -> str:
+    """A few short lines summing up OTX reports, built only from what the reports say."""
+    if not pulses:
+        return ""
+    n = len(pulses)
+    first = plural(total, "report") + (f" (newest {n} read)" if total > n else "")
+    ages = [a for a in (age_days(p.get("modified")) for p in pulses) if a is not None]
+    if ages:
+        days = int(min(ages))
+        ago = ("today" if days < 1 else plural(days, "day") + " ago" if days < 60 else
+               plural(days // 30, "month") + " ago" if days < 730 else plural(days // 365, "year") + " ago")
+        first += f", last updated {ago}" + (" (old news)" if days > 365 else "")
+    lines = [first + "."]
+
+    def add(label: str, field: str, limit: int) -> bool:
+        values = (p.get(field) for p in pulses)
+        found = _common((v for x in values for v in (x if isinstance(x, list) else [x])), limit)
+        if found:
+            lines.append(f"{label}: {', '.join(found)}")
+        return bool(found)
+
+    named = [add("Attributed to", "adversary", 3), add("Malware", "malware_families", 3)]
+    themed = add("Themes", "tags", 4)
+    add("Targeted industries", "industries", 3)
+    add("Targeted countries", "targeted_countries", 3)
+    if not any(named) and not themed:  # nothing structured, so fall back on what the reports are called
+        titles = [defang_text(p.get("name"), 60) for p in pulses]
+        lines.append("Report titles: " + "; ".join(list(dict.fromkeys(t for t in titles if t))[:3]))
+    if not any(named):
+        lines.append("No report names an actor or malware family.")
+    bulk = sum((p.get("indicator_count") or 0) > 1000 for p in pulses)
+    if bulk * 2 >= n:
+        lines.append(f"Caution: {bulk} of {n} are bulk lists of over 1,000 indicators, so this is weak evidence.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------- sources
 def otx(kind, value, ips, key):
     d = ti_otx.lookup_indicator({"domain": "domain", "hash": "file"}.get(kind, "ipv4"), value)
@@ -102,6 +150,7 @@ def otx(kind, value, ips, key):
                     p.get("url") or "")
                for p in pulses],
     )
+    out["tldr"] = blurb(pulses, count)
     out["links"] = {
         "actors": [p["adversary"] for p in pulses if p.get("adversary")],
         "malware": [m for p in pulses for m in p.get("malware_families") or []],
@@ -157,7 +206,7 @@ def otx_actor(kind, value, ips, key):
             kind_name, raw = clean(row.get("type"), 30), str(row.get("indicator", ""))
             if raw:
                 found.setdefault(kind_name, {})[defang_indicator(clean(raw, 200), kind_name)] = None
-    return result(
+    out = result(
         chips=[(f"Indicators: {k} ({len(v)} found)", list(v)[:10])
                for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))],
         facts=[("Search matches", str(d.get("total_matches") or 0)), ("Listed below", str(len(pulses[:10])))],
@@ -167,6 +216,8 @@ def otx_actor(kind, value, ips, key):
                for p in pulses[:10]],
         note="" if pulses else "No recent OTX report names this actor in its own text.",
     )
+    out["tldr"] = blurb(pulses[:10], len(pulses))
+    return out
 
 
 MAX_CVES = 100  # details fetched per host; each is one request
