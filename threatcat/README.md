@@ -143,6 +143,17 @@ attribution: OTX reports are written by community members, and many groups share
 
 `http://127.0.0.1:8765/dashboard` graphs the calls ThreatCat makes to each service over 1, 12 or 24 hours and
 7, 30 or 90 days. Click a service to remove it, or **only** to isolate it. It stores the time, service and
-success of each call in `.cache/usage.db` for 91 days, never what was searched. Counting starts when this
+success of each call in `.cache/usage.db` for 91 days. Counting starts when this
 version first runs.
 
+The dashboard also graphs submitted indicators by type, lists the most repeated ones (defanged, from
+`.cache/history.db`, kept 91 days) and marks a **spike**: 3 or more submissions in 24 hours that is also over
+3 times that indicator's average day in the 30 days before.
+
+## Live feed
+
+The home page (not the results; click the logo to get back) lists recent lookups: time, type, indicator and verdict. Indicators are defanged before they are
+saved, nothing in the list is clickable, and logins and query strings are cut from links. The newest 200 are kept
+in `.cache/history.db` on this PC. Anyone who can open ThreatCat can see the list. **Turn feed off** hides it in
+that browser; lookups are still recorded. To erase the list, delete that file.
+\n

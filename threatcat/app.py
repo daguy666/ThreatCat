@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from lookup import TIError, lookup, parse_hash
 import behaviour
+import history
 import urlscan_scan
 import usage
 import vt_quota
@@ -123,7 +124,12 @@ class Handler(BaseHTTPRequestHandler):
                 offset = 0
             if span not in usage.RANGES:
                 return self._json(400, {"error": "unknown range"})
-            return self._json(200, {**usage.summary(span, offset), "virustotal": vt_quota.usage()})
+            return self._json(200, {**usage.summary(span, offset), "virustotal": vt_quota.usage(),
+                                    "submissions": history.activity(*usage.buckets(span, offset))})
+        if url.path == "/api/recent":
+            if self.headers.get("X-Threatcat") != "1":
+                return self._json(403, {"error": "forbidden"})
+            return self._json(200, {"rows": history.recent()})
         if url.path == "/api/lookup":
             # A custom header cannot be sent cross-site without permission, so other
             # pages cannot spend your API quota.
@@ -131,13 +137,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(403, {"error": "forbidden"})
             query = parse_qs(url.query)
             try:
-                return self._json(200, lookup(query.get("q", [""])[0][:2000], "as_typed" in query))
+                result = lookup(query.get("q", [""])[0][:2000], "as_typed" in query)
+                history.record(result)
+                return self._json(200, result)
             except TIError as exc:
                 return self._json(400, {"error": str(exc)})
         self._send(404, "text/plain", b"not found")
 
     def log_message(self, *args) -> None:
-        """No request log: it would record what you searched, and there is no console when
+        """No request log: it would record searches as typed, and there is no console when
         started from the desktop icon."""
 
     def _json(self, status: int, body: dict) -> None:

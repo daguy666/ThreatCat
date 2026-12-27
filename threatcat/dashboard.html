@@ -71,6 +71,16 @@
   .ok { color:var(--accent); } .fail { color:var(--bad); }
   @media (max-width:900px) { .split { grid-template-columns:minmax(0,1fr); } .status { margin-left:0; text-align:left; } }
   @media (prefers-reduced-motion:reduce) { .radar::after, .pulse { animation:none; } }
+  .alert { margin-bottom:8px; padding:8px 12px; border:1px solid var(--bad); border-radius:6px; font:12px var(--mono);
+           background:rgba(235,98,99,.12); }
+  .alert b { color:var(--bad); }
+  .what { overflow-wrap:anywhere; }
+  tr.hot td { background:rgba(235,98,99,.09); }
+  .spark { width:120px; }
+  .v { display:inline-flex; align-items:center; gap:6px; }
+  .v i { width:9px; height:9px; border-radius:50%; background:#6b7773; }
+  .v.red i { background:var(--bad); } .v.yellow i { background:var(--warn); } .v.green i { background:var(--accent); }
+  @media (max-width:600px) { .wideonly { display:none; } }
 </style>
 </head>
 <body>
@@ -87,6 +97,15 @@
     <div class="legend" id="legend"></div>
     <div class="chart" id="chart"></div>
   </section>
+  <section>
+    <h2>Submissions over time</h2>
+    <p class="dim" id="subcount"></p>
+    <div id="spikes" aria-live="polite"></div>
+    <div class="legend" id="sublegend"></div>
+    <div class="chart" id="subchart"></div>
+  </section>
+  <section><h2>Repeat indicators</h2><div id="repeats"></div>
+    <p class="dim">A spike is 3 or more submissions in 24 hours, and over 3 times that indicator's usual day.</p></section>
   <div class="split">
     <section><h2>By endpoint</h2><div id="table"></div></section>
     <div>

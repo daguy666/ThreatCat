@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="format-detection" content="telephone=no, email=no, address=no">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ThreatCat</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -109,18 +110,41 @@
   .score.medium { background:var(--warn); }
   .score.low { background:var(--good); }
   @media (max-width:600px) { ul.cves { columns:1; } }
+  .feedbar[hidden] { display:none; }
+  .feedbar { display:flex; justify-content:flex-end; margin:18px 0 8px; }
+  .feedbar button { padding:5px 12px; font:600 12px var(--mono); color:var(--text); background:var(--card); border:1px solid var(--cell-line); }
+  .screen { border:1px solid var(--cell-line); border-radius:12px; box-shadow:0 0 24px rgba(84,196,36,.18), inset 0 0 40px rgba(84,196,36,.07);
+            background:repeating-linear-gradient(rgba(84,196,36,.045) 0 1px, transparent 1px 4px), #04100c; }
+  .screen h2 { display:flex; align-items:center; gap:8px; margin-top:0; font-family:var(--mono); color:var(--accent); }
+  .pulse { width:8px; height:8px; border-radius:50%; background:var(--accent); animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.25; } }
+  @media (prefers-reduced-motion:reduce) { .pulse { animation:none; } }
+  .rows { max-height:320px; overflow:auto; font:12px var(--mono); }
+  .rows > div { display:grid; grid-template-columns:78px 58px minmax(0,1fr) 86px; gap:10px; align-items:center;
+                padding:6px 2px; border-bottom:1px solid rgba(39,71,47,.6); }
+  .rows .what { overflow-wrap:anywhere; }
+  .rows .v { display:flex; align-items:center; gap:6px; font-weight:700; }
+  .rows .v i { width:9px; height:9px; border-radius:50%; background:#6b7773; }
+  .rows .v.red i { background:var(--bad); } .rows .v.yellow i { background:var(--warn); } .rows .v.green i { background:var(--good); }
+  @media (max-width:600px) { .rows > div { grid-template-columns:58px minmax(0,1fr) 80px; } .rows .when { display:none; } }
 </style>
 </head>
 <body>
 <div class="soc" aria-hidden="true"></div>
 <main>
-  <h1><img src="/logo.webp" alt="ThreatCat: threat intel, OSINT, investigation" width="1774" height="887"></h1>
+  <h1><a href="/" title="Home"><img src="/logo.webp" alt="ThreatCat: threat intel, OSINT, investigation" width="1774" height="887"></a></h1>
   <p class="dim">Look up an IP address, domain, link, email address, phone number, file hash or threat actor. What you search is sent to the sources shown in the results. <a href="/dashboard">API dashboard</a></p>
   <form id="form">
     <input id="q" placeholder="IP, domain, link, email, phone, hash or threat actor" autocomplete="off" spellcheck="false" autofocus required>
     <button id="go">Look up</button>
   </form>
   <div id="out" aria-live="polite"></div>
+  <div class="feedbar" id="feedbar"><button type="button" id="feed-toggle"></button></div>
+  <section class="screen" id="screen" hidden>
+    <h2><span class="pulse"></span>Live feed // submitted indicators</h2>
+    <div class="rows" id="feed"></div>
+    <p class="dim">Defanged and not clickable. Visible to anyone who can open this page.</p>
+  </section>
 </main>
 <template id="loading">
   <div class="chase" aria-hidden="true">
@@ -305,6 +329,7 @@ async function search(asTyped) {
   if (go.disabled) return;
   go.disabled = true;
   out.replaceChildren(document.getElementById("loading").content.cloneNode(true));
+  loadFeed(); // hides it
   try {
     const res = await fetch("/api/lookup?q=" + encodeURIComponent(document.getElementById("q").value) +
       (asTyped ? "&as_typed=1" : ""),
@@ -317,6 +342,36 @@ async function search(asTyped) {
     go.disabled = false;
   }
 }
+
+// The feed of submitted indicators. The server sends them already defanged; they are only ever shown as text.
+let feedOn = true;
+try { feedOn = localStorage.getItem("feed") !== "off"; } catch { /* storage blocked: stays on */ }
+async function loadFeed() {
+  const screen = document.getElementById("screen");
+  document.getElementById("feed-toggle").textContent = feedOn ? "Turn feed off" : "Turn feed on";
+  // home page only: once something is searched, the feed stays away until the page is opened afresh
+  const home = !out.hasChildNodes();
+  document.getElementById("feedbar").hidden = !home;
+  screen.hidden = !home || !feedOn;
+  if (screen.hidden) return;
+  try {
+    const { rows } = await (await fetch("/api/recent", { headers: { "X-Threatcat": "1" } })).json();
+    const when = ts => new Date(ts * 1000).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    document.getElementById("feed").replaceChildren(...(rows.length ? rows.map(r => el("div", null,
+      el("span", { className: "when dim" }, when(r.ts)),
+      el("span", { className: "dim" }, r.kind),
+      el("span", { className: "what" }, r.indicator),
+      el("span", { className: "v " + r.light, title: r.verdict }, el("i", null), r.badge)))
+      : [el("p", { className: "dim" }, "Nothing submitted yet.")]));
+  } catch { /* the server is restarting; try again on the next round */ }
+}
+document.getElementById("feed-toggle").addEventListener("click", () => {
+  feedOn = !feedOn;
+  try { localStorage.setItem("feed", feedOn ? "on" : "off"); } catch { /* not remembered */ }
+  loadFeed();
+});
+setInterval(() => { if (!document.hidden) loadFeed(); }, 10000); // picks up lookups from your phone
+loadFeed();
 form.addEventListener("submit", event => {
   event.preventDefault();
   search(false);

@@ -102,13 +102,19 @@ def install() -> None:
     httpx.Client.send = counted
 
 
+def buckets(span: str, offset_minutes: int = 0) -> tuple[list[int], int]:
+    """Start time of each bar, and the bar width. Offset puts day bars on local midnight."""
+    window, width = RANGES[span]
+    offset = max(-840, min(840, offset_minutes)) * 60
+    last = int((time.time() + offset) // width) * width - offset
+    count = window // width
+    return [last - (count - 1 - i) * width for i in range(count)], width
+
+
 def summary(span: str, offset_minutes: int = 0) -> dict[str, Any]:
     """Call counts per bar and service. offset_minutes puts day bars on local midnight."""
-    window, width = RANGES[span]
-    now, offset = time.time(), max(-840, min(840, offset_minutes)) * 60
-    last = int((now + offset) // width) * width - offset
-    count = window // width
-    start = last - (count - 1) * width
+    starts, width = buckets(span, offset_minutes)
+    now, start, count = time.time(), starts[0], len(starts)
     series = {g: [0] * count for g in GROUPS}
     detail: dict[str, dict[str, Any]] = {}
     with closing(_db()) as db:
@@ -126,6 +132,6 @@ def summary(span: str, offset_minutes: int = 0) -> dict[str, Any]:
         since = db.execute("SELECT MIN(ts) FROM calls").fetchone()[0]
         recent = [{"ts": ts, "api": a, "ok": bool(ok)}
                   for ts, a, ok in db.execute("SELECT ts, api, ok FROM calls ORDER BY ts DESC LIMIT 12")]
-    return {"range": span, "width": width, "buckets": [start + i * width for i in range(count)],
+    return {"range": span, "width": width, "buckets": starts,
             "groups": GROUPS, "series": series, "detail": sorted(detail.values(), key=lambda r: -r["calls"]),
             "limits": limits, "today": today, "recent": recent, "since": since}
