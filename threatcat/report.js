@@ -78,6 +78,13 @@ const Report = (() => {
   const chain = stages => table([columns(["Stage", 120], ["Techniques seen", 348]), ...stages.map(s =>
     [cell(para(esc(s.stage), `font-weight:bold;color:${BRAND.green}`), 120), cell(para(esc(s.steps.join(" · "))), 348)])]);
 
+  const SEVERITY = { critical: "red", high: "red", medium: "yellow", low: "green", unknown: "grey" };
+  const cveTable = rows => table([columns(["Score", 75], ["CVE", 105], ["Summary (unconfirmed match)", 288]), ...rows.map(r => {
+    const [fill, ink] = TONE[SEVERITY[r.severity]];
+    return [cell(para(esc(r.score === null ? "?" : r.score.toFixed(1)) + " " + esc(r.severity), `font-weight:bold;color:${ink}`), 75,
+      `background-color:${fill}`), cell(para(link(r.url, r.id)), 105), cell(para(esc(r.summary)), 288)];
+  })]);
+
   function details(c) {
     const tone = c.ok && c.flag ? TONE[LEVEL[c.flag.level]] : null;
     const [fill, ink] = tone || TONE.grey;
@@ -93,6 +100,7 @@ const Report = (() => {
             + (c.items.length > 5 ? small(`${c.items.length - 5} more not shown.`) : ""),
         c.note ? small(c.note) : "");
     }
+    if (c.cves?.length) out.push(cveTable(c.cves));
     if (c.tree?.length) out.push(para("<b>Process tree</b>"), processes(c.tree));
     if (c.chain?.length) out.push(para("<b>Attack stages (MITRE ATT&amp;CK)</b>"), chain(c.chain));
     if (c.footer.url) out.push(para(link(c.footer.url, c.footer.label), "font-size:9pt"));

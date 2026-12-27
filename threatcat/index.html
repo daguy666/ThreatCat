@@ -95,6 +95,17 @@
   .actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-bottom:14px; }
   .actions section { margin:0; }
   .actions button { margin-bottom:6px; }
+  ul.cves { list-style:none; padding:0; margin:0 0 10px; columns:2; column-gap:8px; }
+  ul.cves li { break-inside:avoid; display:grid; grid-template-columns:auto 1fr; gap:4px 8px; align-items:center;
+               margin:0 0 8px; padding:8px; font-size:12px; background:var(--cell); border:1px solid var(--cell-line); border-radius:8px; }
+  ul.cves li > span:last-child { grid-column:1 / -1; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+                                 overflow:hidden; height:2.7em; line-height:1.35; color:var(--dim); }
+  ul.cves .score { padding:1px 10px; }
+  .score { padding:1px 0; border-radius:5px; text-align:center; font-weight:700; color:#04120a; background:#6b7773; }
+  .score.critical, .score.high { background:var(--bad); }
+  .score.medium { background:var(--warn); }
+  .score.low { background:var(--good); }
+  @media (max-width:600px) { ul.cves { columns:1; } }
 </style>
 </head>
 <body>
@@ -182,6 +193,26 @@ function chainPanel(d) {
   return el("section", null, el("h2", null, "Attack chain"), button, status);
 }
 
+// red for high and critical, amber for medium, green for low
+const cveRow = r => el("li", null,
+  el("span", { className: "score " + r.severity }, (r.score === null ? "?" : r.score.toFixed(1)) + " " + r.severity),
+  el("a", { href: r.url, target: "_blank", rel: "noreferrer noopener" }, r.id),
+  el("span", { title: r.summary }, r.summary));
+// the ten worst show in two columns of five (rows arrive sorted); a link opens the rest
+function cveView(rows) {
+  const list = el("ul", { className: "cves" }, rows.slice(0, 10).map(cveRow));
+  const toggle = el("a", { href: "#" }, `Show all ${rows.length} CVEs`);
+  let open = false;
+  toggle.addEventListener("click", event => {
+    event.preventDefault();
+    open = !open;
+    list.replaceChildren(...(open ? rows : rows.slice(0, 10)).map(cveRow));
+    toggle.textContent = open ? "Show only the top 10" : `Show all ${rows.length} CVEs`;
+  });
+  return [el("p", { className: "dim" }, "Possible CVEs (inferred from versions, not confirmed)"), list,
+    rows.length > 10 ? el("p", null, toggle) : null];
+}
+
 function sourceCard(c) {
   if (!c.ok) return card(c.title, el("p", { className: "error" }, "Unavailable: " + c.error), footer(c.footer));
   return card(c.title,
@@ -191,6 +222,7 @@ function sourceCard(c) {
       el("div", { className: v.length > 45 ? "cell wide" : "cell" }, el("small", null, k), el("div", null, v)))) : null,
     c.tree?.length ? [el("p", { className: "dim" }, "Process tree"), treeView(c.tree)] : null,
     c.chain?.length ? [el("p", { className: "dim" }, "Attack stages (MITRE ATT&CK)"), chainView(c.chain)] : null,
+    c.cves?.length ? cveView(c.cves) : null,
     c.chips.map(g => [el("p", { className: "dim" }, g.label), chips(g.items)]),
     c.items.length ? el("ul", { className: c.items.some(i => i.url || i.sub) ? "" : "compact" }, c.items.map(i => el("li", null,
       i.url ? el("a", { href: i.url, target: "_blank", rel: "noreferrer noopener" }, i.text) : i.text,

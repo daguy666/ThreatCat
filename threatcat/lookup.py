@@ -174,7 +174,7 @@ def is_empty(card: dict[str, Any]) -> bool:
     """True if there is nothing to read: it failed, or found nothing."""
     if not card["ok"]:
         return True
-    if card["flag"] or card["items"] or card["chips"]:
+    if card["flag"] or card["items"] or card["chips"] or card.get("cves"):
         return False
     if zero_count(card):
         return True
@@ -262,6 +262,11 @@ def lookup(text: str, as_typed: bool = False) -> dict[str, Any]:
         for (_, target_kind, _, _), card in zip(active, cards):
             if target_kind != "url" and card["ok"] and card["flag"] and card["flag"]["level"] == "good":
                 card["flag"] = None
+    listed: set[str] = set()  # show each CVE once, on the first Shodan card that has it
+    for (source, *_), card in zip(active, cards):
+        if card.get("cves"):
+            card["cves"] = [c for c in card["cves"] if c["id"] not in listed]
+            listed.update(c["id"] for c in card["cves"])
     for card in cards:
         card["empty"] = is_empty(card)
     failed = [a[0].title for a, c in zip(active, cards) if a[0].threat and not c["ok"]]

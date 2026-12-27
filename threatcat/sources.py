@@ -10,7 +10,9 @@ import ipaddress
 import json
 import os
 import sys
+import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -166,6 +168,38 @@ def otx_actor(kind, value, ips, key):
     )
 
 
+MAX_CVES = 100  # details fetched per host; each is one request
+
+
+def _cve(cve: str) -> dict[str, Any]:
+    """Score and one-sentence summary from Shodan's free CVE database (no key)."""
+    out = {"id": cve, "score": None, "severity": "unknown", "summary": "",
+           "url": f"https://nvd.nist.gov/vuln/detail/{cve}"}
+    try:
+        d = get(f"https://cvedb.shodan.io/cve/{cve}", ttl=86400)
+    except TIError:
+        return out
+    text = clean(d.get("summary"), 600)
+    first = re.split(r"(?<=[.!?])\s+(?=[A-Z])", text, maxsplit=1)[0]
+    out["summary"] = first if len(first) <= 160 else first[:157].rsplit(" ", 1)[0] + "…"
+    try:
+        score = float(d.get("cvss_v3") or d.get("cvss") or d.get("cvss_v2"))
+    except (TypeError, ValueError):
+        return out
+    out["score"] = score
+    out["severity"] = ("critical" if score >= 9 else "high" if score >= 7 else
+                       "medium" if score >= 4 else "low")
+    return out
+
+
+def cve_details(ids: Any) -> list[dict[str, Any]]:
+    """Worst first. Only well-formed IDs are looked up."""
+    good = sorted({i for i in ids or [] if re.fullmatch(r"CVE-\d{4}-\d{4,7}", str(i))}, reverse=True)[:MAX_CVES]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(_cve, good))
+    return sorted(rows, key=lambda r: -1 if r["score"] is None else r["score"], reverse=True)
+
+
 def internetdb(kind, value, ips, key):
     if not ips:
         return result(note="No public address to check.")
@@ -185,8 +219,12 @@ def internetdb(kind, value, ips, key):
     if cves:
         flag = ("warn", f"Exposed host with {plural(len(cves), 'possible CVE')}",
                 "Shodan infers these from software versions; they are not confirmed.")
-    return result(flag=flag, facts=facts, chips=[*ports, ("Possible CVEs (unconfirmed)", cves)],
-                  note="" if facts else "No data for these addresses.")
+    note = "" if facts else "No data for these addresses."
+    if len(cves) > MAX_CVES:
+        note = f"Showing details for {MAX_CVES} of {len(cves)} CVEs, newest first. Open the raw data for the rest."
+    out = result(flag=flag, facts=facts, chips=ports, note=note)
+    out["cves"] = cve_details(cves)
+    return out
 
 
 def shodan(kind, value, ips, key):
@@ -203,13 +241,15 @@ def shodan(kind, value, ips, key):
     if r.status_code != 200:
         raise TIError(f"Shodan returned HTTP {r.status_code}")
     d = r.json()
-    return result(
+    out = result(
         facts=[("Address", ips[0]), ("Organisation", clean(d.get("org"), 100)),
                ("OS", clean(d.get("os"), 60)), ("Last seen", day(d.get("last_update")))],
         items=[item(" ".join(clean(x, 60) for x in [f"{s.get('port')}/{s.get('transport')}",
                                                     s.get("product"), s.get("version")] if x))
                for s in (d.get("data") or [])[:40]],
     )
+    out["cves"] = cve_details(d.get("vulns"))
+    return out
 
 
 def urlscan(kind, value, ips, key):
