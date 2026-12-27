@@ -13,8 +13,9 @@ const Scan = (() => {
   // Add the finished scan to the lookup: a bad result raises the light, a clean one never turns it green.
   function merge(d, card) {
     const t = d.tldr, level = card.flag?.level;
-    t.rows.unshift({ light: { bad: "red", warn: "yellow" }[level] || "green", source: card.title,
-      why: card.flag?.title || "Nothing flagged" });
+    // a scan that never loaded the page says nothing either way
+    t.rows.unshift({ light: card.failed ? "grey" : { bad: "red", warn: "yellow" }[level] || "green", source: card.title,
+      why: card.failed || card.flag?.title || "Nothing flagged" });
     if (level === "bad") Object.assign(t, { light: "red", headline: card.flag.title, detail: card.flag.detail });
     else if (level === "warn" && t.light === "green") Object.assign(t, { light: "yellow", headline: card.flag.title, detail: card.flag.detail });
     if (card.actions && !d.actions) d.actions = card.actions;

@@ -93,6 +93,7 @@ const Report = (() => {
     if (tone) out.push(para(span(esc(c.flag.title), `color:${ink};font-weight:bold`)));
     if (!c.ok) out.push(small("Unavailable: " + c.error));
     else {
+      if (c.failed) out.push(para(`<b>${esc(c.failed)}</b>. This can happen for multiple reasons:`), list(c.reasons.map(esc)));
       if (c.tldr) out.push(small("TL;DR"), ...c.tldr.split("\n").map(small));
       out.push(facts(c.facts.filter(([k]) => !INTERNAL.includes(k))),
         ...c.chips.map(g => para(`<b>${esc(g.label)}:</b> ${esc(g.items.join(" · "))}`, "font-size:10pt")),

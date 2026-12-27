@@ -251,6 +251,8 @@ function sourceCard(c) {
   return card(c.title,
     c.scan_id ? Scan.picture(c.scan_id) : null,
     // short values share a row; long ones (a summary, a list) get the whole row
+    c.failed ? [el("p", { className: "warning" }, el("b", null, c.failed)), el("p", { className: "dim" }, "This can happen for multiple reasons:"),
+      el("ul", null, c.reasons.map(r => el("li", null, r)))] : null,
     c.tldr ? el("div", { className: "blurb" }, el("b", null, "TL;DR"), c.tldr.split("\n").map(line => el("div", null, line))) : null,
     c.facts.length ? el("div", { className: "grid" }, c.facts.map(([k, v]) =>
       el("div", { className: v.length > 45 ? "cell wide" : "cell" }, el("small", null, k), el("div", null, v)))) : null,

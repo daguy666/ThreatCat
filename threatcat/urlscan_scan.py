@@ -82,8 +82,22 @@ def fetch(uuid: str, key: str) -> dict[str, Any] | None:
     return card(r.json(), uuid)
 
 
+# the reasons urlscan.io itself gives when a page will not load
+WHY_FAILED = ["The site could not be contacted (DNS or generic network issues)",
+              "The site uses insecure TLS (weak ciphers e.g.)",
+              "The site requires HTTP authentication"]
+
+
+def _footer(uuid: str) -> dict[str, str]:
+    return {"logo": f"{API}/favicon.ico", "url": f"{API}/result/{uuid}/", "label": "Open the scan (sign in to urlscan.io)"}
+
+
 def card(d: dict[str, Any], uuid: str) -> dict[str, Any]:
     page = d.get("page") or {}
+    if not page.get("status"):  # nothing answered, so there is no page to judge and no screenshot
+        out = result(facts=[("Scanned", day((d.get("task") or {}).get("time"))), ("Visibility", "private")])
+        return {"title": "urlscan.io private scan", "ok": True, **out, "actions": None, "footer": _footer(uuid),
+                "failed": "urlscan.io could not scan this website", "reasons": WHY_FAILED}
     verdicts = d.get("verdicts") or {}
     overall, ours = verdicts.get("overall") or {}, verdicts.get("urlscan") or {}
     score = ours.get("score") or 0
@@ -106,8 +120,7 @@ def card(d: dict[str, Any], uuid: str) -> dict[str, Any]:
     )
     return {"title": "urlscan.io private scan", "ok": True, **out, "scan_id": uuid,
             "actions": recommend("url", {"level": flag[0], "title": flag[1]}) if flag else None,
-            "footer": {"logo": f"{API}/favicon.ico", "url": f"{API}/result/{uuid}/",
-                       "label": "Open the scan (sign in to urlscan.io)"}}
+            "footer": _footer(uuid)}
 
 
 def screenshot(uuid: str, key: str) -> bytes | None:
