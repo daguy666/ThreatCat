@@ -8,11 +8,35 @@ The web app is in [threatcat](threatcat/README.md). The rest of this repo is the
 
 ## How it works
 
+### Lookup
+
+**What it does:** checks one suspicious thing and tells you if it looks bad.
+
+**How to use it:** this is the home page. Paste in a link, website, IP address, email address, phone number,
+file hash or hacker group name, then press **Look up**. You get a red, yellow or green circle, the reasons
+for it, and what to do next.
+
 ![Animated flowchart: an indicator is identified, sent to matching sources, and returned as a verdict with next steps](docs/flow.svg)
 
 ### Investigations
 
+**What it does:** checks several things at once and shows whether they are connected.
+
+**How to use it:** click **Investigation** on the home page. Paste up to 10 things, or a link to an OTX report,
+then press **Investigate**. You get a result for each one and a picture of how they link together. You can
+save it all to Google Drive as a report.
+
 ![Animated flowchart: several indicators are looked up one at a time, then compared and shown as a table, a graph and a list of connections](docs/investigation.svg)
+
+### API operations
+
+**What it does:** shows how busy ThreatCat has been and whether anything is going wrong.
+
+**How to use it:** click **API dashboard** on the home page and pick a time range, from 1 hour to 90 days.
+You can see which outside services were used, what failed, how much of each limit is left, and which things
+keep being looked up. Hover over a failed call to see why it failed.
+
+![Animated diagram: calls and submissions are logged, then shown as graphs, limits, latest calls and repeat indicators](docs/operations.svg)
 
 More: [how it works](docs/how-it-works.md) · [usage](docs/usage.md)
 

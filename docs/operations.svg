@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 788" width="960" height="788" role="img" aria-labelledby="t d" font-family="Segoe UI, system-ui, sans-serif">
+<title id="t">How the ThreatCat API operations page works</title>
+<desc id="d">Every call to an outside service is logged by time, service and outcome, and every indicator you look up is counted in defanged form. The page graphs the calls, shows how much of each limit is used and why calls failed, and marks indicators that suddenly spike.</desc>
+<style>
+  .wire { fill:none; stroke:#54c424; stroke-width:2; stroke-dasharray:7 7; animation:march 1s linear infinite; }
+  .trace { fill:none; stroke-width:2; stroke-linejoin:round; stroke-dasharray:900; animation:draw 2s ease-out both; }
+  .fill { transform-box:fill-box; transform-origin:left; animation:grow 1.5s ease-out both; }
+  .bar { transform-box:view-box; transform-origin:0 622px; animation:rise 1.5s ease-out both; }
+  .tip { animation:tip 8s ease-in-out infinite both; }
+  .spike { animation:blink 1.2s ease-in-out infinite alternate; }
+  @keyframes march { to { stroke-dashoffset:-14; } }
+  @keyframes draw { from { stroke-dashoffset:900; } to { stroke-dashoffset:0; } }
+  @keyframes grow { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+  @keyframes rise { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+  @keyframes tip { 0%,20% { opacity:0; } 28%,88% { opacity:1; } 96%,100% { opacity:0; } }
+  @keyframes blink { to { opacity:.35; } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } .trace { stroke-dasharray:none; } g.yarn[opacity] { display:none; } }
+</style>
+<rect width="960" height="788" rx="16" fill="#030a09"/>
+<rect x="25" y="24" width="430" height="58" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="240" y="49" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">Every call to an outside service</text>
+<text x="240" y="70" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">lookups, scans and Drive reports</text>
+<rect x="505" y="24" width="430" height="58" rx="10" fill="#10261a" stroke="#54c424" stroke-width="1.5"/>
+<text x="720" y="49" font-size="16" fill="#e6e8e7" font-weight="600" text-anchor="middle">Every indicator you look up</text>
+<text x="720" y="70" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">test runs from the feed are not counted</text>
+<path class="wire" d="M240 82V112"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M240 82V112" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0;0.15;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.0;0.15"/></g>
+<path class="wire" d="M720 82V112"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M720 82V112" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.05;0.2;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.05;0.2"/></g>
+<rect x="25" y="112" width="430" height="62" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="240" y="138" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Call log: time, service, outcome</text>
+<text x="240" y="158" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">never what you searched · kept 91 days</text>
+<rect x="505" y="112" width="430" height="62" rx="10" fill="#10261a" stroke="#27472f" stroke-width="1.5"/>
+<text x="720" y="138" font-size="15" fill="#e6e8e7" font-weight="600" text-anchor="middle">Submissions: defanged, with verdict</text>
+<text x="720" y="158" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">kept 91 days on your PC</text>
+<path class="wire" d="M240 174V196"/>
+<rect x="25" y="196" width="430" height="40" rx="10" fill="#030a09" stroke="#fbb315" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="240" y="221" font-size="13" fill="#fbb315" font-weight="400" text-anchor="middle">Limit reached? Leave that service alone for 30 minutes or more</text>
+<path class="wire" d="M240 236V264"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M240 236V264" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.2;0.32;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.2;0.32"/></g>
+<path class="wire" d="M720 174V264"/>
+<g class="yarn" opacity="0"><circle r="7" fill="#030a09" stroke="#54c424" stroke-width="2"/><path d="M-6 -2Q0 1 4 6M-3 -6Q4 -3 6 2" fill="none" stroke="#54c424" stroke-width="1.2"/><animateMotion path="M720 174V264" dur="8s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.22;0.36;1"/><animate attributeName="opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;0.22;0.36"/></g>
+<rect x="25" y="264" width="910" height="500" rx="10" fill="#020807" stroke="#54c424" stroke-width="1.5"/>
+<text x="480" y="292" font-size="16" fill="#e6e8e7" font-weight="700" text-anchor="middle" letter-spacing="3" font-family="Consolas, monospace">THREATCAT // API OPERATIONS</text>
+<rect x="45" y="308" width="560" height="176" rx="10" fill="#0b1513" stroke="#27472f" stroke-width="1.5"/>
+<text x="59" y="330" font-size="11" fill="#54c424" font-weight="600" text-anchor="start" letter-spacing="1.5">API CALLS OVER TIME</text>
+<rect x="358" y="316" width="34" height="18" rx="5" fill="#10261a" stroke="#27472f"/>
+<text x="375" y="329" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">1h</text>
+<rect x="397" y="316" width="34" height="18" rx="5" fill="#10261a" stroke="#27472f"/>
+<text x="414" y="329" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">12h</text>
+<rect x="436" y="316" width="34" height="18" rx="5" fill="#10261a" stroke="#54c424"/>
+<text x="453" y="329" font-size="11" fill="#e6e8e7" font-weight="400" text-anchor="middle">24h</text>
+<rect x="475" y="316" width="34" height="18" rx="5" fill="#10261a" stroke="#27472f"/>
+<text x="492" y="329" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">7d</text>
+<rect x="514" y="316" width="34" height="18" rx="5" fill="#10261a" stroke="#27472f"/>
+<text x="531" y="329" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">30d</text>
+<rect x="553" y="316" width="34" height="18" rx="5" fill="#10261a" stroke="#27472f"/>
+<text x="570" y="329" font-size="11" fill="#8b9894" font-weight="400" text-anchor="middle">90d</text>
+<path d="M62 362H588" stroke="#1c3a2a"/>
+<path d="M62 396H588" stroke="#1c3a2a"/>
+<path d="M62 430H588" stroke="#1c3a2a"/>
+<path class="trace" style="animation-delay:0.0s" d="M62 420L130 392L198 404L266 356L334 388L402 370L470 410L538 376L588 390" stroke="#338ced"/>
+<path class="trace" style="animation-delay:0.4s" d="M62 430L130 424L198 398L266 414L334 362L402 402L470 386L538 420L588 400" stroke="#e76624"/>
+<path class="trace" style="animation-delay:0.8s" d="M62 426L130 430L198 420L266 426L334 416L402 424L470 398L538 406L588 424" stroke="#00a888"/>
+<circle cx="67" cy="462" r="5" fill="#338ced"/>
+<text x="77" y="466" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">VirusTotal</text>
+<circle cx="169" cy="462" r="5" fill="#e76624"/>
+<text x="179" y="466" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">urlscan.io</text>
+<circle cx="267" cy="462" r="5" fill="#00a888"/>
+<text x="277" y="466" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">Shodan</text>
+<text x="588" y="466" font-size="12" fill="#8b9894" font-weight="400" text-anchor="end">click to remove, or show only one</text>
+<rect x="621" y="308" width="294" height="176" rx="10" fill="#0b1513" stroke="#27472f" stroke-width="1.5"/>
+<text x="635" y="330" font-size="11" fill="#54c424" font-weight="600" text-anchor="start" letter-spacing="1.5">LIMITS</text>
+<text x="635" y="350" font-size="12" fill="#e6e8e7" font-weight="400" text-anchor="start">VirusTotal today</text>
+<rect x="635" y="356" width="266" height="6" rx="3" fill="#1c3a2a"/>
+<rect class="fill" style="animation-delay:0.0s" x="635" y="356" width="59" height="6" rx="3" fill="#54c424"/>
+<text x="635" y="384" font-size="12" fill="#e6e8e7" font-weight="400" text-anchor="start">urlscan.io searches</text>
+<rect x="635" y="390" width="266" height="6" rx="3" fill="#1c3a2a"/>
+<rect class="fill" style="animation-delay:0.2s" x="635" y="390" width="32" height="6" rx="3" fill="#54c424"/>
+<text x="635" y="418" font-size="12" fill="#e6e8e7" font-weight="400" text-anchor="start">AbuseIPDB</text>
+<rect x="635" y="424" width="266" height="6" rx="3" fill="#1c3a2a"/>
+<rect class="fill" style="animation-delay:0.4s" x="635" y="424" width="21" height="6" rx="3" fill="#54c424"/>
+<text x="635" y="452" font-size="12" fill="#e6e8e7" font-weight="400" text-anchor="start">Pulsedive</text>
+<text x="901" y="452" font-size="11" fill="#fbb315" font-weight="400" text-anchor="end">used up</text>
+<rect x="635" y="458" width="266" height="6" rx="3" fill="#1c3a2a"/>
+<rect class="fill" style="animation-delay:0.6000000000000001s" x="635" y="458" width="266" height="6" rx="3" fill="#fbb315"/>
+<rect x="45" y="500" width="420" height="162" rx="10" fill="#0b1513" stroke="#27472f" stroke-width="1.5"/>
+<text x="59" y="522" font-size="11" fill="#54c424" font-weight="600" text-anchor="start" letter-spacing="1.5">LATEST CALLS</text>
+<text x="62" y="545" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">12:58</text>
+<text x="112" y="545" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="start">AlienVault OTX</text>
+<text x="448" y="545" font-size="12" fill="#54c424" font-weight="400" text-anchor="end">✓ ok</text>
+<text x="62" y="575" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">12:58</text>
+<text x="112" y="575" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="start">VirusTotal</text>
+<text x="448" y="575" font-size="12" fill="#54c424" font-weight="400" text-anchor="end">✓ ok</text>
+<text x="62" y="605" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">12:58</text>
+<text x="112" y="605" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="start">Pulsedive</text>
+<text x="448" y="605" font-size="12" fill="#eb6263" font-weight="400" text-anchor="end">✕ failed</text>
+<text x="62" y="635" font-size="12" fill="#8b9894" font-weight="400" text-anchor="start">12:57</text>
+<text x="112" y="635" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="start">Pulsedive</text>
+<text x="448" y="635" font-size="12" fill="#fbb315" font-weight="400" text-anchor="end">‖ not sent</text>
+<g class="tip">
+<rect x="196" y="560" width="252" height="40" rx="10" fill="#071210" stroke="#eb6263" stroke-width="1.5"/>
+<text x="322" y="577" font-size="11" fill="#e6e8e7" font-weight="400" text-anchor="middle">Daily limit used up: no requests</text>
+<text x="322" y="592" font-size="11" fill="#e6e8e7" font-weight="400" text-anchor="middle">left today (HTTP 429).</text>
+</g>
+<rect x="481" y="500" width="434" height="162" rx="10" fill="#0b1513" stroke="#27472f" stroke-width="1.5"/>
+<text x="495" y="522" font-size="11" fill="#54c424" font-weight="600" text-anchor="start" letter-spacing="1.5">SUBMISSIONS OVER TIME</text>
+<rect class="bar" style="animation-delay:0.0s" x="500" y="604" width="22" height="18" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.0s" x="500" y="596" width="22" height="6" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.08s" x="534" y="588" width="22" height="34" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.08s" x="534" y="575" width="22" height="11" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.16s" x="568" y="596" width="22" height="26" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.16s" x="568" y="586" width="22" height="8" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.24s" x="602" y="570" width="22" height="52" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.24s" x="602" y="551" width="22" height="17" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.32s" x="636" y="582" width="22" height="40" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.32s" x="636" y="567" width="22" height="13" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.4s" x="670" y="600" width="22" height="22" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.4s" x="670" y="591" width="22" height="7" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.48s" x="704" y="558" width="22" height="64" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.48s" x="704" y="535" width="22" height="21" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.56s" x="738" y="574" width="22" height="48" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.56s" x="738" y="556" width="22" height="16" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.64s" x="772" y="592" width="22" height="30" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.64s" x="772" y="580" width="22" height="10" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.72s" x="806" y="550" width="22" height="72" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.72s" x="806" y="524" width="22" height="24" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.8s" x="840" y="578" width="22" height="44" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.8s" x="840" y="562" width="22" height="14" rx="3" fill="#00a888"/>
+<rect class="bar" style="animation-delay:0.88s" x="874" y="566" width="22" height="56" rx="3" fill="#338ced"/>
+<rect class="bar" style="animation-delay:0.88s" x="874" y="546" width="22" height="18" rx="3" fill="#00a888"/>
+<text x="698" y="647" font-size="12" fill="#8b9894" font-weight="400" text-anchor="middle">by type: IP, domain, link, email, phone, hash, actor</text>
+<rect x="45" y="678" width="870" height="72" rx="10" fill="#0b1513" stroke="#27472f" stroke-width="1.5"/>
+<text x="59" y="700" font-size="11" fill="#54c424" font-weight="600" text-anchor="start" letter-spacing="1.5">REPEAT INDICATORS</text>
+<text x="62" y="732" font-size="13" fill="#e6e8e7" font-weight="400" text-anchor="start" font-family="Consolas, monospace">bad[.]example[.]com</text>
+<path d="M230 732H300L312 728L324 732H360L372 706L384 732H430" fill="none" stroke="#54c424" stroke-width="1.5"/>
+<g class="spike"><rect x="446" y="716" width="62" height="22" rx="6" fill="#030a09" stroke="#eb6263"/>
+<text x="477" y="731" font-size="11" fill="#eb6263" font-weight="700" text-anchor="middle">SPIKE</text>
+</g>
+<text x="901" y="732" font-size="12" fill="#8b9894" font-weight="400" text-anchor="end">3 or more in 24 hours, and over 3 times its usual day</text>
+</svg>

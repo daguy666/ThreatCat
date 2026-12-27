@@ -7,6 +7,7 @@ it is plain Python and JavaScript with fixed rules.
 - [A single lookup](#a-single-lookup)
 - [The verdict](#the-verdict)
 - [An investigation](#an-investigation)
+- [API operations](#api-operations)
 - [Limits](#limits)
 - [What leaves your PC](#what-leaves-your-pc)
 - [What is stored](#what-is-stored)
@@ -79,6 +80,14 @@ OTX reports are left out for anything listed as known good, because those report
 The graph shows only what is shared, unless you tick **Show details that only one indicator has**.
 
 **From an OTX pulse,** up to 10 of its indicators are taken, a mix of types with active ones first.
+
+## API operations
+
+![Animated diagram of the API operations page](operations.svg)
+
+Every call ThreatCat makes to an outside service is logged with its time, service and outcome. Every indicator you look up
+is counted in defanged form. The page at `/dashboard` turns both into graphs, so you can see what is being used, what is
+failing and why, and whether one indicator is suddenly showing up more than usual.
 
 ## Limits
 
